@@ -20,10 +20,7 @@ public class DatabaseToApiCollectionTranslator extends Processor {
         for (JsonValue item : mongoResult.get("cursor").get("firstBatch").getJsonArray()) {
             itemsBuilder.add(DatabaseToApiItemTranslator.getRestItem(item.getJsonObject()));
         }
-        return requestContext
-                .put("response", JsonObject.EMPTY
-                        .put("status", 200)
-                        .put("body", JsonObject.EMPTY
-                                .put("items", itemsBuilder.build())));
+
+        return requestContext.put("persistedCollectionItems", itemsBuilder.build());
     }
 }

@@ -3,6 +3,8 @@ package com.zuunr.dcentb.rest.requesthandler;
 import com.zuunr.dcentb.rest.controller.RequestHandlerBase;
 import com.zuunr.dcentb.rest.processor.*;
 import com.zuunr.dcentb.rest.processor.accesscontrol.*;
+import com.zuunr.dcentb.rest.processor.apimodel.CollectionDecoratorProcessor;
+import com.zuunr.dcentb.rest.processor.apimodel.CollectionItemsDecoratorProcessor;
 import com.zuunr.dcentb.rest.processor.db.DatabaseCommandResponseVerifier;
 import com.zuunr.dcentb.rest.processor.db.DatabaseCommandRunner;
 import com.zuunr.dcentb.rest.processor.db.DatabaseReadCollectionCommandCreator;
@@ -25,7 +27,9 @@ public class ReadCollectionRequestHandler extends RequestHandlerBase {
                 config.as(DatabaseReadCollectionCommandCreator.class),             // This one could be part of the DatabaseCommandCreator
                 config.as(DatabaseCommandRunner.class),                 // create new state (get current state)
                 config.as(DatabaseCommandResponseVerifier.class),       // create new state (get current state -> item)
-                config.as(DatabaseToApiCollectionTranslator.class)
+                config.as(DatabaseToApiCollectionTranslator.class),
+                config.as(CollectionItemsDecoratorProcessor.class),
+                config.as(CollectionDecoratorProcessor.class)
         };
     }
 
