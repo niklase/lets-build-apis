@@ -1,5 +1,7 @@
 package com.zuunr.dcentb.rest.processor.html;
 
+import com.zuunr.dcentb.rest.html.FreemarkerRenderer;
+import com.zuunr.dcentb.rest.html.TestFreemarker;
 import com.zuunr.json.JsonObject;
 import com.zuunr.json.JsonValue;
 import com.zuunr.json.JsonValueFactory;
@@ -15,6 +17,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * html-ui-rendering-design.md sections 1, 6, 7, 8 and RequestHandlerBase's wiring of it.
  */
 class HtmlRenderingProcessorTest {
+
+    private static final FreemarkerRenderer RENDERER = TestFreemarker.renderer();
 
     private static final JsonValue CONFIG = JsonValueFactory.create("""
             {
@@ -48,7 +52,7 @@ class HtmlRenderingProcessorTest {
         JsonObject context = requestContext("application/json", false, "/todos", 200,
                 JsonValueFactory.create("{\"items\": []}"));
 
-        JsonObject result = new HtmlRenderingProcessor(CONFIG).process(context);
+        JsonObject result = new HtmlRenderingProcessor(CONFIG, RENDERER).process(context);
 
         assertEquals(context, result);
     }
@@ -59,7 +63,7 @@ class HtmlRenderingProcessorTest {
         JsonObject context = requestContext("text/html", false, "/todos", 200,
                 JsonValueFactory.create("{\"items\": [{\"title\": \"Buy oat milk\"}]}"));
 
-        JsonObject result = new HtmlRenderingProcessor(CONFIG).process(context);
+        JsonObject result = new HtmlRenderingProcessor(CONFIG, RENDERER).process(context);
         JsonObject response = result.get("response").getJsonObject();
 
         assertEquals("text/html; charset=utf-8", response.get("headers").getJsonObject().get("content-type").getJsonArray().get(0).getString());
@@ -75,7 +79,7 @@ class HtmlRenderingProcessorTest {
         JsonObject context = requestContext("text/html", true, "/todos", 200,
                 JsonValueFactory.create("{\"items\": []}"));
 
-        JsonObject result = new HtmlRenderingProcessor(CONFIG).process(context);
+        JsonObject result = new HtmlRenderingProcessor(CONFIG, RENDERER).process(context);
 
         String body = result.get("response").getJsonObject().get("body").getString();
         assertFalse(body.contains("<!DOCTYPE html>"));
@@ -86,7 +90,7 @@ class HtmlRenderingProcessorTest {
     void unauthorizedRedirectsToLogin() {
         JsonObject context = requestContext("text/html", false, "/todos/123", 401, JsonValue.NULL);
 
-        JsonObject result = new HtmlRenderingProcessor(CONFIG).process(context);
+        JsonObject result = new HtmlRenderingProcessor(CONFIG, RENDERER).process(context);
         JsonObject response = result.get("response").getJsonObject();
 
         assertEquals(303, response.get("status").getInteger());
@@ -99,7 +103,7 @@ class HtmlRenderingProcessorTest {
     void forbiddenRendersSmallPage() {
         JsonObject context = requestContext("text/html", false, "/todos", 403, JsonValue.NULL);
 
-        JsonObject result = new HtmlRenderingProcessor(CONFIG).process(context);
+        JsonObject result = new HtmlRenderingProcessor(CONFIG, RENDERER).process(context);
 
         String body = result.get("response").getJsonObject().get("body").getString();
         assertTrue(body.contains("Forbidden"));
@@ -111,7 +115,7 @@ class HtmlRenderingProcessorTest {
         JsonObject context = requestContext("text/html", true, "/todos/123", 200,
                 JsonValueFactory.create("{\"title\": \"Buy oat milk\"}"));
 
-        JsonObject result = new HtmlRenderingProcessor(CONFIG).process(context);
+        JsonObject result = new HtmlRenderingProcessor(CONFIG, RENDERER).process(context);
 
         String body = result.get("response").getJsonObject().get("body").getString();
         assertTrue(body.contains("<dl>"));

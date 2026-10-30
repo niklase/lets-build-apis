@@ -1,6 +1,6 @@
 package com.zuunr.dcentb.rest.processor.html;
 
-import com.zuunr.dcentb.rest.html.LoginPage;
+import com.zuunr.dcentb.rest.html.FreemarkerRenderer;
 import com.zuunr.dcentb.rest.html.NextParam;
 import com.zuunr.dcentb.rest.html.SessionCookie;
 import com.zuunr.dcentb.rest.processor.Processor;
@@ -25,10 +25,17 @@ import java.nio.charset.StandardCharsets;
 public class LoginSubmitProcessor extends Processor {
 
     private final ApiKeyAuthenticator apiKeyAuthenticator;
+    private FreemarkerRenderer renderer;
 
     public LoginSubmitProcessor(JsonValue config) {
         super(config);
         this.apiKeyAuthenticator = config.as(ApiKeyAuthenticator.class);
+    }
+
+    /** Test-only seam: skips the Spring-context lookup renderer() would otherwise do on first use. */
+    LoginSubmitProcessor(JsonValue config, FreemarkerRenderer renderer) {
+        this(config);
+        this.renderer = renderer;
     }
 
     @Override
@@ -39,22 +46,30 @@ public class LoginSubmitProcessor extends Processor {
 
         String apiKey = form.get("apiKey", JsonValue.NULL).getString();
         String next = form.get("next", JsonValue.NULL).getString();
+        String safeNext = NextParam.isSafeRedirectTarget(next) ? next : "/ui";
 
         JsonObject syntheticRequest = request.put(JsonArray.of("headers", "api-key"), JsonArray.of(apiKey == null ? "" : apiKey));
         JsonObject authResult = apiKeyAuthenticator.process(JsonObject.EMPTY.put(REQUEST, syntheticRequest));
 
         if (authResult.get(RESPONSE) != null) {
-            return renderedPage(requestContext, LoginPage.render(next, "Invalid API key"));
+            String html = renderer().render("login.ftlh", JsonObject.EMPTY.put("next", safeNext).put("errorMessage", "Invalid API key"));
+            return renderedPage(requestContext, html);
         }
 
-        String location = NextParam.isSafeRedirectTarget(next) ? next : "/ui";
         JsonObject headers = JsonObject.EMPTY
-                .put("location", JsonArray.of(location))
+                .put("location", JsonArray.of(safeNext))
                 .put("set-cookie", JsonArray.of(SessionCookie.NAME + "=" + apiKey + "; HttpOnly; Secure; SameSite=Lax; Path=/"));
         return requestContext
                 .put(UNRESTRICTED_ACCESS, true)
                 .put(HTML_ALREADY_RENDERED, true)
                 .put(RESPONSE, JsonObject.EMPTY.put("status", 303).put("headers", headers));
+    }
+
+    private FreemarkerRenderer renderer() {
+        if (renderer == null) {
+            renderer = FreemarkerRenderer.fromApplicationContext();
+        }
+        return renderer;
     }
 
     private static JsonObject renderedPage(JsonObject requestContext, String html) {

@@ -13,6 +13,22 @@ html/*` (the `/ui`, `/ui/login`, `/ui/logout` handlers). Tests: a unit test per 
 verification against `dcentb-todo-demo` with a real MongoDB (see that demo's `todo-api.openapi.json`
 for a worked `x-ui` example).
 
+**HTML rendering is FreeMarker** (`src/main/resources/templates/html-ui/*.ftlh`), not hand-built
+Java strings - `RenderTreeBuilder` turns a JSON value into a uniform, type-tagged node tree
+(`{"type", "label", "value", "children", "isHref"}`), `HtmlViewModelBuilder` turns "config" (the
+per-operation config every `Processor` already receives, the same `JsonValue` returned by
+`pathConfigMapper.getConfig(path, method).get("config")` in `RequestHandlerProvider`) merged with
+the live `requestContext` into a small, view-specific model built entirely in plain Java (so the
+interesting logic - column/label/pagination computation - stays unit-testable without any template
+engine involved), and `FreemarkerRenderer` renders that model through one of six fixed, generic
+templates: `layout.ftlh` (the page shell macro), `value.ftlh` (the one recursive macro walking the
+node tree - the only place "zero per-collection code" has to be actively preserved, since nothing
+else in the template set is resource-specific), `item.ftlh` (detail view, also serves the `/ui`
+dashboard), `collection.ftlh` (list view), `login.ftlh`, `error.ftlh`. Templates are named `.ftlh`,
+not `.ftl`, specifically so FreeMarker's own `recognize_standard_file_extensions` setting (already
+Spring Boot's default) gives every `${...}` interpolation automatic HTML escaping - there is no
+`HtmlEscaper` equivalent to remember to call by hand anymore.
+
 Everything here is driven by the OpenAPI document — no per-collection Java, matching how
 `dbSchema`/`ItemDecorator`/`EffectiveOpenApiDoc` already work (see `README.md` and
 `rest/controller/EffectiveOpenApiDoc.java`).
