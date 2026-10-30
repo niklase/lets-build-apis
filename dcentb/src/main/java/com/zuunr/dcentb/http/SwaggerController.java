@@ -1,6 +1,9 @@
 package com.zuunr.dcentb.http;
 
+import com.zuunr.dcentb.rest.processor.Processor;
+import com.zuunr.json.JsonArray;
 import com.zuunr.json.JsonObject;
+import com.zuunr.json.JsonValue;
 import com.zuunr.json.JsonValueFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
@@ -9,9 +12,15 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
 
 @RestController
 public class SwaggerController {
+
+    private static final Set<String> HTTP_METHODS = Set.of(
+            "get", "put", "post", "delete", "options", "head", "patch", "trace");
 
     private final Resource openapiResource;
 
@@ -62,6 +71,65 @@ public class SwaggerController {
                     .jsonValue());
         }
 
+        spec = withSecurityForSwaggerUi(spec);
+
         return spec.asJson();
+    }
+
+    /**
+     * dcentb itself never relies on the standard OAS "security" field - it only needs
+     * OR-alternatives between schemes (see AuthenticationProcessor's own doc comment), which
+     * it expresses via the custom "x-dcentb.accessControl.securitySchemes" override instead.
+     * But Swagger UI's "Authorize" dialog only attaches a credential to a request if the
+     * operation declares a matching "security" requirement - without it, "Try it out" sends no
+     * auth headers at all, no matter what was entered in Authorize. So this synthesizes
+     * "security" on the copy served to the browser only, mirroring AuthenticationProcessor's own
+     * default/override logic, without touching the source OpenAPI document.
+     */
+    private static JsonObject withSecurityForSwaggerUi(JsonObject spec) {
+        Set<String> schemeNames = spec.get("components", JsonObject.EMPTY).getJsonObject()
+                .get("securitySchemes", JsonObject.EMPTY).getJsonObject()
+                .keySet();
+        if (schemeNames.isEmpty()) {
+            return spec;
+        }
+
+        spec = spec.put("security", securityRequirement(schemeNames));
+
+        JsonObject paths = spec.get("paths", JsonObject.EMPTY).getJsonObject();
+        for (String path : paths.keySet()) {
+            JsonObject pathItem = paths.get(path).getJsonObject();
+            for (String method : pathItem.keySet()) {
+                if (!HTTP_METHODS.contains(method)) {
+                    continue;
+                }
+                JsonObject operation = pathItem.get(method).getJsonObject();
+                JsonValue override = operation.get(Processor.X_DCENTB, JsonObject.EMPTY).getJsonObject()
+                        .get("accessControl", JsonObject.EMPTY).getJsonObject()
+                        .get("securitySchemes");
+                if (override != null) {
+                    spec = spec.put(JsonArray.of("paths", path, method, "security"),
+                            securityRequirement(asStrings(override.getJsonArray())));
+                }
+            }
+        }
+
+        return spec;
+    }
+
+    private static JsonArray securityRequirement(Iterable<String> schemeNames) {
+        JsonArray requirement = JsonArray.EMPTY;
+        for (String schemeName : schemeNames) {
+            requirement = requirement.add(JsonObject.EMPTY.put(schemeName, JsonArray.EMPTY).jsonValue());
+        }
+        return requirement;
+    }
+
+    private static List<String> asStrings(JsonArray array) {
+        List<String> result = new ArrayList<>();
+        for (JsonValue value : array) {
+            result.add(value.getString());
+        }
+        return result;
     }
 }

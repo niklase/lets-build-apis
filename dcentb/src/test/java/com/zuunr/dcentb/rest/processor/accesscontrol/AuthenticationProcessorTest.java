@@ -76,6 +76,20 @@ class AuthenticationProcessorTest {
     }
 
     @Test
+    void allSchemesFailingReturnsAGenericMessageInsteadOfOneSchemeArbitrarily() {
+        AuthenticationProcessor processor = new AuthenticationProcessor(configWith(JsonObject.EMPTY));
+
+        // No credentials at all: both Primary and Secondary fail. Which one's own "missing
+        // bearer token" wording would otherwise surface is an unordered-hash-map artifact, not
+        // tied to what was actually sent - so neither scheme should be named in the response.
+        JsonObject result = processor.process(requestContextWithBearer(null));
+
+        assertEquals(401, result.get("response").getJsonObject().get("status").getInteger());
+        assertEquals("Authentication failed. See OpenAPI document for valid options.",
+                result.get("response").getJsonObject().get("message").getString());
+    }
+
+    @Test
     void operationCanRestrictToASubsetOfSchemes() {
         JsonObject operation = operationRestrictedTo("Secondary");
         AuthenticationProcessor processor = new AuthenticationProcessor(configWith(operation));

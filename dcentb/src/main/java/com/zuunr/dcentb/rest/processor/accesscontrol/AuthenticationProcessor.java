@@ -114,6 +114,14 @@ public class AuthenticationProcessor extends Processor {
             lastFailureResponse = response.getJsonObject();
         }
 
-        return CredentialHeaderRedactor.redact(requestContext.put(RESPONSE, lastFailureResponse));
+        // With a single scheme, its own message is unambiguous. With several, which one
+        // "lastFailureResponse" ended up holding is an artifact of securitySchemes' hash-map
+        // iteration order, not of anything the caller actually sent - naming that one scheme
+        // would be misleading, so fall back to a message that doesn't single one out.
+        JsonObject failureResponse = alternatives.size() == 1
+                ? lastFailureResponse
+                : JsonObject.EMPTY.put("status", 401).put("message", "Authentication failed. See OpenAPI document for valid options.");
+
+        return CredentialHeaderRedactor.redact(requestContext.put(RESPONSE, failureResponse));
     }
 }
