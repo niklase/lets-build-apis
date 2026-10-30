@@ -1,8 +1,8 @@
 package com.zuunr.demo.students.collections.students;
 
 import com.zuunr.dcentb.rest.processor.Processor;
-import com.zuunr.dcentb.rest.processor.mongo.MongoJsonDBHandle;
-import com.zuunr.dcentb.rest.processor.mongo.MongoToApiItemTranslator;
+import com.zuunr.dcentb.rest.processor.db.MongoJsonDBHandle;
+import com.zuunr.dcentb.rest.processor.db.DatabaseToApiItemTranslator;
 import com.zuunr.json.JsonArray;
 import com.zuunr.json.JsonObject;
 import com.zuunr.json.JsonValue;
@@ -84,6 +84,6 @@ public class ItemDecorator extends Processor {
             return null;
         }
 
-        return MongoToApiItemTranslator.getRestItem(firstBatch.get(0).getJsonObject());
+        return DatabaseToApiItemTranslator.getRestItem(firstBatch.get(0).getJsonObject());
     }
 }

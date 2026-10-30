@@ -1,5 +1,6 @@
-package com.zuunr.dcentb.rest.processor;
+package com.zuunr.dcentb.rest.processor.db;
 
+import com.zuunr.dcentb.rest.processor.Processor;
 import com.zuunr.json.JsonArray;
 import com.zuunr.json.JsonObject;
 import com.zuunr.json.JsonValue;
@@ -12,9 +13,9 @@ public class DatabaseCommandResponseVerifier extends Processor {
 
     @Override
     public JsonObject process(JsonObject requestContext) {
-        JsonObject mongoCommand = requestContext.get("mongoCommand", JsonValue.NULL).getJsonObject();
+        JsonObject mongoCommand = requestContext.get("dbCommand", JsonValue.NULL).getJsonObject();
         if (mongoCommand != null) {
-            JsonObject mongoResult = requestContext.get("mongoResult", JsonValue.NULL).getJsonObject();
+            JsonObject mongoResult = requestContext.get("dbResult", JsonValue.NULL).getJsonObject();
             if (!mongoResult.get("ok").getInteger().equals(1)) {
                 return requestContext.put("response", JsonObject.EMPTY.put("status", 500));
             } else {

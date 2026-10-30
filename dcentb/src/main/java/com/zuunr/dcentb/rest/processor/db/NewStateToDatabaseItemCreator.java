@@ -1,4 +1,4 @@
-package com.zuunr.dcentb.rest.processor.mongo;
+package com.zuunr.dcentb.rest.processor.db;
 
 import com.zuunr.dcentb.rest.processor.Processor;
 import com.zuunr.json.JsonObject;

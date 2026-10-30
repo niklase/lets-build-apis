@@ -1,6 +1,6 @@
 package com.zuunr.dcentb.rest.processor;
 
-import com.zuunr.dcentb.rest.processor.mongo.MongoToApiItemTranslator;
+import com.zuunr.dcentb.rest.processor.db.DatabaseToApiItemTranslator;
 import com.zuunr.json.JsonArray;
 import com.zuunr.json.JsonObject;
 import com.zuunr.json.JsonValue;
@@ -9,7 +9,7 @@ public class CurrentStateFromDatabaseApplier extends Processor {
 
 
     private boolean _404ForCurrentStateNull;
-    private MongoToApiItemTranslator mongoToApiItemTranslator;
+    private DatabaseToApiItemTranslator databaseToApiItemTranslator;
 
     public CurrentStateFromDatabaseApplier(JsonValue config) {
         super(config);
@@ -20,7 +20,7 @@ public class CurrentStateFromDatabaseApplier extends Processor {
     @Override
     public JsonObject process(JsonObject requestContect) {
         JsonValue currentState = requestContect
-                .get("mongoResult", JsonObject.EMPTY)
+                .get("dbResult", JsonObject.EMPTY)
                 .get("cursor", JsonObject.EMPTY)
                 .get("firstBatch", JsonArray.of(JsonValue.NULL))
                 .getJsonArray()
@@ -36,6 +36,6 @@ public class CurrentStateFromDatabaseApplier extends Processor {
 
         return requestContect.put("currentState", currentState.isNull()
                 ? currentState :
-                MongoToApiItemTranslator.getRestItem(currentState.getJsonObject()).jsonValue());
+                DatabaseToApiItemTranslator.getRestItem(currentState.getJsonObject()).jsonValue());
     }
 }

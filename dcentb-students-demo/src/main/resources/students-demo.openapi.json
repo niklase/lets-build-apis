@@ -109,6 +109,15 @@
           }
         },
         "type": "object"
+      },
+      "Teachers_collection_v1": {
+        "type": "object",
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/Teachers_item_v1"
+          }
+        }
       }
     },
     "securitySchemes": {
@@ -1821,6 +1830,262 @@
       }
     },
     "/teachers": {
+      "get": {
+        "parameters": [
+
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "as-admin-get-all-students": {
+                    "summary": "As admin , get all students",
+                    "value": {
+                      "items": [
+                        {
+                          "attendancePercent": 100,
+                          "email": "anna@example.com",
+                          "grade": "C",
+                          "meta": {
+                            "createdAt": "2026-07-30T14:00:00.786Z",
+                            "etag": "f0f06696c968496081a7dd50da42ddb2",
+                            "href": "/students/052735446c9e48f6bc6709f0e4956c4a",
+                            "id": "052735446c9e48f6bc6709f0e4956c4a",
+                            "updatedAt": "2026-07-30T14:00:00.786Z"
+                          },
+                          "name": "Anna",
+                          "studentId": "student-anna",
+                          "teacherId": "teacher-A"
+                        },
+                        {
+                          "attendancePercent": 92,
+                          "email": "peter@example.com",
+                          "grade": "D",
+                          "meta": {
+                            "createdAt": "2026-07-30T14:00:00.810Z",
+                            "etag": "f7be4230ad7e4525aa0625a3fbbcded9",
+                            "href": "/students/peter",
+                            "id": "peter",
+                            "updatedAt": "2026-07-30T14:00:00.810Z"
+                          },
+                          "name": "Peter",
+                          "studentId": "student-peter",
+                          "teacherId": "teacher-A"
+                        },
+                        {
+                          "attendancePercent": 98,
+                          "email": "rob@example.com",
+                          "grade": "A",
+                          "meta": {
+                            "createdAt": "2026-07-30T14:00:00.832Z",
+                            "etag": "c2659ab5d41b4776bbe3e54bae68891a",
+                            "href": "/students/39680a858f49430a875f4c013ac91d47",
+                            "id": "39680a858f49430a875f4c013ac91d47",
+                            "updatedAt": "2026-07-30T14:00:00.918Z"
+                          },
+                          "name": "Robert",
+                          "studentId": "student-robert",
+                          "teacherId": "teacher-A"
+                        }
+                      ]
+                    }
+                  },
+                  "as-teacher-a-get-all-students-of-teacher-a": {
+                    "summary": "As teacher-A, get all students of teacher-A",
+                    "value": {
+                      "items": [
+                        {
+                          "attendancePercent": 100,
+                          "email": "anna@example.com",
+                          "grade": "C",
+                          "meta": {
+                            "createdAt": "2026-07-30T14:00:00.786Z",
+                            "etag": "f0f06696c968496081a7dd50da42ddb2",
+                            "href": "/students/052735446c9e48f6bc6709f0e4956c4a",
+                            "id": "052735446c9e48f6bc6709f0e4956c4a",
+                            "updatedAt": "2026-07-30T14:00:00.786Z"
+                          },
+                          "name": "Anna",
+                          "studentId": "student-anna",
+                          "teacherId": "teacher-A"
+                        },
+                        {
+                          "attendancePercent": 92,
+                          "email": "peter@example.com",
+                          "grade": "D",
+                          "meta": {
+                            "createdAt": "2026-07-30T14:00:00.810Z",
+                            "etag": "f7be4230ad7e4525aa0625a3fbbcded9",
+                            "href": "/students/peter",
+                            "id": "peter",
+                            "updatedAt": "2026-07-30T14:00:00.810Z"
+                          },
+                          "name": "Peter",
+                          "studentId": "student-peter",
+                          "teacherId": "teacher-A"
+                        },
+                        {
+                          "attendancePercent": 98,
+                          "email": "robert@example.com",
+                          "grade": "A",
+                          "meta": {
+                            "createdAt": "2026-07-30T14:00:00.832Z",
+                            "etag": "c2659ab5d41b4776bbe3e54bae68891a",
+                            "href": "/students/39680a858f49430a875f4c013ac91d47",
+                            "id": "39680a858f49430a875f4c013ac91d47",
+                            "updatedAt": "2026-07-30T14:00:00.832Z"
+                          },
+                          "name": "Robert",
+                          "studentId": "student-robert",
+                          "teacherId": "teacher-A"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Teachers_collection_v1"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Bad request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Authentication error. api-key missing or invalid. "
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "as-teacher-a-try-to-get-all-students-of-any-teacher": {
+                    "summary": "As teacher-A, try to get all students of any teacher",
+                    "value": {
+                      "errors": [
+                        {
+                          "field": "/request/query",
+                          "rejectedValue": {},
+                          "violations": [
+                            {
+                              "keyword": "/$ref/properties/request/properties/query/required",
+                              "value": [
+                                "filter.teacherId.eq"
+                              ]
+                            }
+                          ]
+                        }
+                      ],
+                      "message": "Invalid request"
+                    }
+                  },
+                  "as-teacher-a-try-to-get-all-students-of-teacher-b-unauthoriz": {
+                    "summary": "As teacher-A, try to get all students of teacher-B (unauthorized)",
+                    "value": {
+                      "errors": [
+                        {
+                          "field": "/request/query/filter.teacherId.eq/0",
+                          "rejectedValue": "teacher-B",
+                          "violations": [
+                            {
+                              "keyword": "/$ref/properties/request/properties/query/properties/filter.teacherId.eq/items/const",
+                              "value": {
+                                "$data": "/authenticatedUser/userId"
+                              }
+                            }
+                          ]
+                        }
+                      ],
+                      "message": "Invalid request"
+                    }
+                  }
+                },
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Authorization error"
+          }
+        },
+        "tags": [
+          "Students"
+        ],
+        "x-dcentb": {
+          "accessControl": {
+            "permissionSchemas": {
+              "admin": {
+                "requestSchema": {},
+                "responseSchema": {
+                  "properties": {
+                    "response": {
+                      "properties": {
+                        "body": {
+                          "$ref": "#/x-dcentb/collections/students/permissions/admin/readCollection"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "teacher": {
+                "requestSchema": {
+                  "properties": {
+                    "request": {
+                      "properties": {
+                        "query": {
+                          "properties": {
+                            "filter.teacherId.eq": {
+                              "items": {
+                                "const": {
+                                  "$data": "/authenticatedUser/userId"
+                                }
+                              }
+                            }
+                          },
+                          "required": [
+                            "filter.teacherId.eq"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "query"
+                      ]
+                    }
+                  }
+                },
+                "responseSchema": {
+                  "properties": {
+                    "response": {
+                      "properties": {
+                        "body": {
+                          "$ref": "#/x-dcentb/collections/students/permissions/teacher/readCollection"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "requestBody": {
           "content": {

@@ -5,7 +5,7 @@ import com.auth0.jwt.algorithms.Algorithm;
 import com.auth0.jwt.exceptions.JWTVerificationException;
 import com.auth0.jwt.interfaces.DecodedJWT;
 import com.zuunr.dcentb.rest.processor.Processor;
-import com.zuunr.dcentb.rest.processor.mongo.MongoJsonDBHandle;
+import com.zuunr.dcentb.rest.processor.db.MongoJsonDBHandle;
 import com.zuunr.json.JsonArray;
 import com.zuunr.json.JsonObject;
 import com.zuunr.json.JsonValue;

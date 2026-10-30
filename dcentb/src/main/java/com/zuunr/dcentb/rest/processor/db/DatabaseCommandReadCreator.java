@@ -1,4 +1,4 @@
-package com.zuunr.dcentb.rest.processor.mongo;
+package com.zuunr.dcentb.rest.processor.db;
 
 import com.zuunr.dcentb.rest.controller.RequestHandlerConfig;
 import com.zuunr.dcentb.rest.processor.Processor;
@@ -36,7 +36,7 @@ public class DatabaseCommandReadCreator extends Processor {
                                     .put("_id", JsonArray.of(
                                             JsonObject.EMPTY.put("$eq",
                                                     requestContext.get("request").get("pathParameters").get("id"))))));
-            requestContext = requestContext.put("mongoCommand", mongoCommand);
+            requestContext = requestContext.put("dbCommand", mongoCommand);
         }
         return requestContext;
     }

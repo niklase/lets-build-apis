@@ -4,7 +4,7 @@ import com.zuunr.dcentb.rest.html.ContentNegotiation;
 import com.zuunr.dcentb.rest.html.CookieHeaderParser;
 import com.zuunr.dcentb.rest.html.SessionCookie;
 import com.zuunr.dcentb.rest.processor.Processor;
-import com.zuunr.dcentb.rest.processor.mongo.MongoJsonDBHandle;
+import com.zuunr.dcentb.rest.processor.db.MongoJsonDBHandle;
 import com.zuunr.json.JsonArray;
 import com.zuunr.json.JsonObject;
 import com.zuunr.json.JsonValue;

@@ -1,10 +1,10 @@
-package com.zuunr.dcentb.rest.processor.mongo;
+package com.zuunr.dcentb.rest.processor.db;
 
 import com.zuunr.json.JsonArray;
 import com.zuunr.json.JsonObject;
 import com.zuunr.json.JsonValue;
 
-public final class MongoToApiItemTranslator {
+public final class DatabaseToApiItemTranslator {
 
     public static JsonObject getRestItem(JsonObject mongoItem) {
         JsonValue itemId = null;

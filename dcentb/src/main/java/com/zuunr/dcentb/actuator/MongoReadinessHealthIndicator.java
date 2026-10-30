@@ -34,7 +34,7 @@ public class MongoReadinessHealthIndicator implements HealthIndicator {
             return Health.up().build();
         } catch (RuntimeException e) {
             LOG.warn("Mongo readiness ping failed", e); // full exception server-side, logs only
-            return Health.down().withDetail("reason", "mongo unreachable").build();
+            return Health.down().withDetail("reason", "db unreachable").build();
         }
     }
 }

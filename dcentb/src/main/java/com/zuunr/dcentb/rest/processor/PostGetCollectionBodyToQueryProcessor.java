@@ -4,7 +4,7 @@ import com.zuunr.json.*;
 
 /**
  * Converts a POST /…/getCollection request body into the flat query-parameter
- * format that MongoJsonDBCommandCreator expects, mirroring what a GET request
+ * format that DatabaseReadCollectionCommandCreator expects, mirroring what a GET request
  * with equivalent URL query parameters would produce.
  *
  * Must be placed before OASRequestDeserializer so the body is removed before

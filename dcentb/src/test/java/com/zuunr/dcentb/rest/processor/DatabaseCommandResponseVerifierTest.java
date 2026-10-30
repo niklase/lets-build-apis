@@ -1,5 +1,7 @@
 package com.zuunr.dcentb.rest.processor;
 
+import com.zuunr.dcentb.rest.processor.db.DatabaseCommandResponseVerifier;
+import com.zuunr.json.JsonArray;
 import com.zuunr.json.JsonObject;
 import com.zuunr.json.JsonValue;
 import org.junit.jupiter.api.Test;
@@ -25,8 +27,8 @@ class DatabaseCommandResponseVerifierTest {
     @Test
     void notOk_returns500() {
         JsonObject requestContext = JsonObject.EMPTY
-                .put("mongoCommand", JsonObject.EMPTY.put("update", JsonObject.EMPTY))
-                .put("mongoResult", JsonObject.EMPTY.put("ok", 0));
+                .put("dbCommand", JsonObject.EMPTY.put("update", JsonObject.EMPTY))
+                .put("dbResult", JsonObject.EMPTY.put("ok", 0));
 
         JsonObject result = processor.process(requestContext);
 
@@ -36,10 +38,10 @@ class DatabaseCommandResponseVerifierTest {
     @Test
     void duplicateKeyWriteError_returns409() {
         JsonObject requestContext = JsonObject.EMPTY
-                .put("mongoCommand", JsonObject.EMPTY.put("update", JsonObject.EMPTY))
-                .put("mongoResult", JsonObject.EMPTY
+                .put("dbCommand", JsonObject.EMPTY.put("update", JsonObject.EMPTY))
+                .put("dbResult", JsonObject.EMPTY
                         .put("ok", 1)
-                        .put("writeErrors", com.zuunr.json.JsonArray.of(
+                        .put("writeErrors", JsonArray.of(
                                 JsonObject.EMPTY.put("code", 11000))));
 
         JsonObject result = processor.process(requestContext);
@@ -50,10 +52,10 @@ class DatabaseCommandResponseVerifierTest {
     @Test
     void otherWriteError_returns500() {
         JsonObject requestContext = JsonObject.EMPTY
-                .put("mongoCommand", JsonObject.EMPTY.put("update", JsonObject.EMPTY))
-                .put("mongoResult", JsonObject.EMPTY
+                .put("dbCommand", JsonObject.EMPTY.put("update", JsonObject.EMPTY))
+                .put("dbResult", JsonObject.EMPTY
                         .put("ok", 1)
-                        .put("writeErrors", com.zuunr.json.JsonArray.of(
+                        .put("writeErrors", JsonArray.of(
                                 JsonObject.EMPTY.put("code", 12345))));
 
         JsonObject result = processor.process(requestContext);
@@ -64,8 +66,8 @@ class DatabaseCommandResponseVerifierTest {
     @Test
     void deleteMatchingZeroDocuments_returns409() {
         JsonObject requestContext = JsonObject.EMPTY
-                .put("mongoCommand", JsonObject.EMPTY.put("delete", JsonObject.EMPTY))
-                .put("mongoResult", JsonObject.EMPTY.put("ok", 1).put("n", 0));
+                .put("dbCommand", JsonObject.EMPTY.put("delete", JsonObject.EMPTY))
+                .put("dbResult", JsonObject.EMPTY.put("ok", 1).put("n", 0));
 
         JsonObject result = processor.process(requestContext);
 
@@ -75,8 +77,8 @@ class DatabaseCommandResponseVerifierTest {
     @Test
     void deleteMatchingOneDocument_isUntouched() {
         JsonObject requestContext = JsonObject.EMPTY
-                .put("mongoCommand", JsonObject.EMPTY.put("delete", JsonObject.EMPTY))
-                .put("mongoResult", JsonObject.EMPTY.put("ok", 1).put("n", 1));
+                .put("dbCommand", JsonObject.EMPTY.put("delete", JsonObject.EMPTY))
+                .put("dbResult", JsonObject.EMPTY.put("ok", 1).put("n", 1));
 
         JsonObject result = processor.process(requestContext);
 
@@ -86,8 +88,8 @@ class DatabaseCommandResponseVerifierTest {
     @Test
     void nonDeleteCommandWithoutN_isUntouched() {
         JsonObject requestContext = JsonObject.EMPTY
-                .put("mongoCommand", JsonObject.EMPTY.put("find", JsonObject.EMPTY))
-                .put("mongoResult", JsonObject.EMPTY.put("ok", 1));
+                .put("dbCommand", JsonObject.EMPTY.put("find", JsonObject.EMPTY))
+                .put("dbResult", JsonObject.EMPTY.put("ok", 1));
 
         JsonObject result = processor.process(requestContext);
 

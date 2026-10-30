@@ -1,7 +1,6 @@
-package com.zuunr.dcentb.rest.requesthandler;
+package com.zuunr.dcentb.rest.processor;
 
 import com.zuunr.dcentb.rest.controller.RequestHandlerConfig;
-import com.zuunr.dcentb.rest.processor.Processor;
 import com.zuunr.json.JsonArray;
 import com.zuunr.json.JsonObject;
 import com.zuunr.json.JsonValue;

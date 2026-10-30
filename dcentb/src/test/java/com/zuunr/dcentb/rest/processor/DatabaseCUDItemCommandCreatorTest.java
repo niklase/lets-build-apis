@@ -1,5 +1,6 @@
 package com.zuunr.dcentb.rest.processor;
 
+import com.zuunr.dcentb.rest.processor.db.DatabaseCUDItemCommandCreator;
 import com.zuunr.json.JsonArray;
 import com.zuunr.json.JsonObject;
 import com.zuunr.json.JsonValue;
@@ -48,7 +49,7 @@ class DatabaseCUDItemCommandCreatorTest {
                                 .put("u", mongoItem)
                                 .put("upsert", true))));
 
-        assertEquals(expected, result.get("mongoCommand").getJsonObject());
+        assertEquals(expected, result.get("dbCommand").getJsonObject());
     }
 
     @Test
@@ -75,6 +76,6 @@ class DatabaseCUDItemCommandCreatorTest {
                                                         JsonObject.EMPTY.put("$eq", "etag-v1"))))))
                                 .put("limit", 1))));
 
-        assertEquals(expected, result.get("mongoCommand").getJsonObject());
+        assertEquals(expected, result.get("dbCommand").getJsonObject());
     }
 }

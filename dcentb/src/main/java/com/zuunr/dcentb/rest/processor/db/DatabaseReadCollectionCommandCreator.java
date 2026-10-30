@@ -1,12 +1,13 @@
-package com.zuunr.dcentb.rest.processor;
+package com.zuunr.dcentb.rest.processor.db;
 
+import com.zuunr.dcentb.rest.processor.Processor;
 import com.zuunr.json.*;
 import com.zuunr.json.schema.validation.node.string.Pattern;
 import com.zuunr.json.util.StringSplitter;
 
 import java.util.regex.Matcher;
 
-public class MongoJsonDBCommandCreator extends Processor {
+public class DatabaseReadCollectionCommandCreator extends Processor {
 
     private static final JsonArray COLLECTION_NAME = JsonArray.of("operation", "x-dcentb", "mongodb", "collection");
 
@@ -14,7 +15,7 @@ public class MongoJsonDBCommandCreator extends Processor {
     private String collectionName;
 
 
-    public MongoJsonDBCommandCreator(JsonValue config) {
+    public DatabaseReadCollectionCommandCreator(JsonValue config) {
         super(config);
         this.openApiConfig = config;
         this.collectionName = config.get(COLLECTION_NAME).getString();
@@ -27,7 +28,7 @@ public class MongoJsonDBCommandCreator extends Processor {
         JsonArray filterOrder = requestContext.get("filterOrder", JsonArray.EMPTY).getJsonArray();
         JsonObject query = deserializedRequest.get("query", JsonObject.EMPTY).getJsonObject();
         JsonValue defaultLimit = requestContext.get("defaultLimit", 100);
-        return requestContext.put("mongoCommand", createCommand(collection, query, filterOrder, defaultLimit));
+        return requestContext.put("dbCommand", createCommand(collection, query, filterOrder, defaultLimit));
     }
 
     public JsonValue createCommand(JsonValue collectionName, JsonObject query, JsonArray filterOrder, JsonValue defaultLimit) {

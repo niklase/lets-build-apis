@@ -1,5 +1,6 @@
-package com.zuunr.dcentb.rest.processor;
+package com.zuunr.dcentb.rest.processor.db;
 
+import com.zuunr.dcentb.rest.processor.Processor;
 import com.zuunr.json.JsonArray;
 import com.zuunr.json.JsonObject;
 import com.zuunr.json.JsonValue;
@@ -63,7 +64,7 @@ public class DatabaseCUDItemCommandCreator extends Processor {
         }
 
         return requestContext
-                .put("mongoCommand", mongoCommand);
+                .put("dbCommand", mongoCommand);
     }
 
 }

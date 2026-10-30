@@ -7,8 +7,9 @@ import com.zuunr.dcentb.rest.processor.accesscontrol.CurrentStateAccessControlle
 import com.zuunr.dcentb.rest.processor.accesscontrol.RequestAccessController;
 import com.zuunr.dcentb.rest.processor.accesscontrol.UserInfoProvider;
 import com.zuunr.dcentb.rest.processor.apimodel.CurrentStateItemDecorator;
-import com.zuunr.dcentb.rest.processor.mongo.DatabaseCommandReadCreator;
-import com.zuunr.dcentb.rest.processor.mongo.DatabaseCommandRunner;
+import com.zuunr.dcentb.rest.processor.db.DatabaseCommandReadCreator;
+import com.zuunr.dcentb.rest.processor.db.DatabaseCommandResponseVerifier;
+import com.zuunr.dcentb.rest.processor.db.DatabaseCommandRunner;
 import com.zuunr.json.JsonValue;
 
 public class ReadItemRequestHandler extends RequestHandlerBase {
@@ -26,7 +27,7 @@ public class ReadItemRequestHandler extends RequestHandlerBase {
                 config.as(DatabaseCommandReadCreator.class),            // create new state (get current state)
                 config.as(DatabaseCommandRunner.class),                 // create new state (get current state)
                 config.as(DatabaseCommandResponseVerifier.class),       // create new state (get current state -> item)
-                config.as(CurrentStateFromDatabaseApplier.class),       // state from mongo
+                config.as(CurrentStateFromDatabaseApplier.class),       // state from db
                 config.as(CurrentStateItemDecorator.class),             // decorates currentState
                 config.as(CurrentStateAccessController.class),          // verify if operation is authorized with current state
                 config.as(CurrentStateResponseCreator.class),           // itemId={id} and currentState from DB

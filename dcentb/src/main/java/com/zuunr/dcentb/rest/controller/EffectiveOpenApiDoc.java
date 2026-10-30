@@ -160,7 +160,7 @@ public final class EffectiveOpenApiDoc {
 
     /**
      * MongoDB stores the API's "meta.id" as a top-level "_id" (see
-     * NewStateToDatabaseItemCreator/MongoToApiItemTranslator) - a resource's own schema
+     * NewStateToDatabaseItemCreator/DatabaseToApiItemTranslator) - a resource's own schema
      * only ever declares the nested "meta.id", so DatabaseTypedSchema would never see a
      * top-level "_id" leaf to type on its own. Synthesizing "_id" as a copy of "meta.id"'s
      * own resolved schema - rather than hardcoding x-dbtype "ObjectId" - keeps this correct

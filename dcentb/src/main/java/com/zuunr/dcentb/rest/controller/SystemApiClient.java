@@ -14,7 +14,7 @@ import com.zuunr.json.JsonValue;
  * real credentials or per-collection permission config.
  *
  * This re-enters the exact same pipeline a real inbound HTTP request would (deserialization,
- * item decoration, mongo, ...) via Controller.execute(...) - nothing is bypassed. No credentials
+ * item decoration, db, ...) via Controller.execute(...) - nothing is bypassed. No credentials
  * are supplied in headers - SUPERUSER is granted via a top-level "internalPrincipal" key on the
  * request JsonObject (a sibling of "headers"/"body", not a header value). AuthenticationProcessor
  * recognizes that key and skips every header-based authenticator entirely.

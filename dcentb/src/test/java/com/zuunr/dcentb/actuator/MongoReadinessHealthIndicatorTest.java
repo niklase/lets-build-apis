@@ -33,6 +33,6 @@ class MongoReadinessHealthIndicatorTest {
 
         assertEquals(Status.DOWN, health.getStatus());
         assertEquals(1, health.getDetails().size());
-        assertEquals("mongo unreachable", health.getDetails().get("reason"));
+        assertEquals("db unreachable", health.getDetails().get("reason"));
     }
 }
