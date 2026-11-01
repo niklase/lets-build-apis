@@ -18,6 +18,8 @@ import com.zuunr.json.JsonObject;
 import com.zuunr.json.JsonValue;
 import com.zuunr.json.JsonValueFactory;
 import com.zuunr.mongodb.MongoJsonDB;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.net.MalformedURLException;
@@ -65,6 +67,8 @@ import java.util.concurrent.TimeUnit;
  * claims, as already relied on by the machine-to-machine "Auth0" scheme.
  */
 public class JwtAuthenticator extends Processor {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(JwtAuthenticator.class);
 
     private final String issuer;
     private final String audience;
@@ -181,6 +185,11 @@ public class JwtAuthenticator extends Processor {
             }
             return lookUpProvisionedUser(requestContext, tokenClaims);
         } catch (JWTVerificationException | JwkException | IllegalArgumentException e) {
+            // Deliberately logged, not returned to the caller: the client only ever sees the
+            // generic "Invalid bearer token" below, but without this, a misconfigured audience/
+            // issuer/clock-skew problem was completely invisible server-side too - see
+            // dcentb/docs/auth0-browser-login-tutorial.md "Troubleshooting".
+            LOGGER.warn("JWT verification failed (expected issuer={}, expected audience={}): {}", issuer, audience, e.getMessage());
             return requestContext.put(RESPONSE, JsonObject.EMPTY.put("status", 401).put("message", "Invalid bearer token"));
         }
     }
