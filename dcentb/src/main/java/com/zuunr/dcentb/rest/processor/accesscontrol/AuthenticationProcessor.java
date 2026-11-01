@@ -75,7 +75,13 @@ public class AuthenticationProcessor extends Processor {
                     .jsonValue()
                     .as(ApiKeyAuthenticator.class);
         } else if ("openIdConnect".equals(type)) {
-            return scheme.jsonValue().as(JwtAuthenticator.class);
+            // JwtAuthenticator only needs Mongo when the scheme itself configures
+            // "userProvisioning" (see its own Javadoc) - this merges "x-dcentb.mongodb" in
+            // alongside the scheme's own fields (never replacing the scheme's own "x-dcentb",
+            // which may already carry "audience"/"userProvisioning") so that's available to it
+            // without requiring every openIdConnect scheme to redeclare Mongo config itself.
+            JsonObject mongoConfig = config.getJsonObject().get(X_DCENTB, JsonObject.EMPTY).getJsonObject().get("mongodb", JsonObject.EMPTY).getJsonObject();
+            return scheme.put(JsonArray.of(X_DCENTB, "mongodb"), mongoConfig.jsonValue()).jsonValue().as(JwtAuthenticator.class);
         } else if ("http".equals(type) && "bearer".equalsIgnoreCase(scheme.get("scheme", JsonValue.NULL).getString())) {
             JsonValue jwtSecretCollection = schemeExtras.get("jwtSecretCollection", SharedSecretJwtAuthenticator.DEFAULT_COLLECTION);
             return config.getJsonObject()

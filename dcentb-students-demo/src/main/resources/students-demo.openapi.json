@@ -36,6 +36,16 @@
         "type": "object"
       },
       "Students_item_v1": {
+        "x-ui": {
+          "properties": [
+            {"name": "name", "displayName": {"en_US": "Name"}},
+            {"name": "studentId", "displayName": {"en_US": "Student ID"}},
+            {"name": "grade", "displayName": {"en_US": "Grade"}},
+            {"name": "attendancePercent", "displayName": {"en_US": "Attendance %"}},
+            {"name": "email", "displayName": {"en_US": "Email"}},
+            {"name": "teacherId", "displayName": {"en_US": "Teacher ID"}}
+          ]
+        },
         "properties": {
           "attendancePercent": {
             "type": "integer"
@@ -73,6 +83,13 @@
         "type": "object"
       },
       "Teachers_item_v1": {
+        "x-ui": {
+          "properties": [
+            {"name": "name", "displayName": {"en_US": "Name"}},
+            {"name": "teacherId", "displayName": {"en_US": "Teacher ID"}},
+            {"name": "status", "displayName": {"en_US": "Status"}}
+          ]
+        },
         "properties": {
           "classSummary": {
             "properties": {
@@ -2448,6 +2465,7 @@
         "userId": "admin-a1"
       }
     ],
+    "auth0UserGeneration": [],
     "asyncProcessing": {
       "streamId": "default"
     },

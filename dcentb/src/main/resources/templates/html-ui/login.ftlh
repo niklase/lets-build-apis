@@ -7,6 +7,8 @@
 <#if errorMessage??>
 <p class="error">${errorMessage}</p>
 </#if>
+<p><a href="/ui/login/auth0?next=${next}"><button type="button">Log in with Auth0</button></a></p>
+<hr>
 <form method="post" action="/ui/login">
 <input type="hidden" name="next" value="${next}">
 <label>API key<br><input type="password" name="apiKey" autofocus required></label>

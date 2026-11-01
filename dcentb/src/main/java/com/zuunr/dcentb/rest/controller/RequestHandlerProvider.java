@@ -3,6 +3,7 @@ package com.zuunr.dcentb.rest.controller;
 import com.zuunr.dcentb.rest.Request;
 import com.zuunr.dcentb.rest.processor.Processor;
 import com.zuunr.dcentb.rest.processor.accesscontrol.ApiKeyProvisioner;
+import com.zuunr.dcentb.rest.processor.accesscontrol.Auth0UserProvisioner;
 import com.zuunr.dcentb.rest.processor.accesscontrol.JwtSecretProvisioner;
 import com.zuunr.dcentb.rest.requesthandler.basic.MethodNotAllowedRequestHandler;
 import com.zuunr.dcentb.rest.requesthandler.basic.NotFoundRequestHandler;
@@ -29,23 +30,37 @@ public class RequestHandlerProvider {
     public RequestHandlerProvider(
             @Value("${dcentb.openapi.file:classpath:demo.openapi.json}") Resource resource,
             @Value("${dcentb.mongodb.connection:mongodb://admin:adminpassword@localhost:27017/?authSource=admin}") String mongodbConnectionString,
-            @Value("${dcentb.mongodb.db:}") String databaseName
+            @Value("${dcentb.mongodb.db:}") String databaseName,
+            @Value("${dcentb.auth0.open-id-connect-url:}") String auth0OpenIdConnectUrl,
+            @Value("${dcentb.auth0.client-id:}") String auth0ClientId,
+            @Value("${dcentb.auth0.client-secret:}") String auth0ClientSecret,
+            @Value("${dcentb.auth0.redirect-uri:http://localhost:8080/ui/callback}") String auth0RedirectUri
 
     ) throws IOException {
         this(
                 JsonValueFactory.create(new String(resource.getInputStream().readAllBytes())).getJsonObject(),
                 JsonObject.EMPTY
                         .put("connection", mongodbConnectionString)
-                        .put("db", databaseName)
+                        .put("db", databaseName),
+                JsonObject.EMPTY
+                        .put("openIdConnectUrl", auth0OpenIdConnectUrl)
+                        .put("clientId", auth0ClientId)
+                        .put("clientSecret", auth0ClientSecret)
+                        .put("redirectUri", auth0RedirectUri)
         );
     }
 
     public RequestHandlerProvider(JsonObject openApiDocument) {
-        this(openApiDocument, JsonObject.EMPTY);
+        this(openApiDocument, JsonObject.EMPTY, JsonObject.EMPTY);
     }
 
     public RequestHandlerProvider(JsonObject openApiDocument, JsonObject mongoDbConfig) {
+        this(openApiDocument, mongoDbConfig, JsonObject.EMPTY);
+    }
+
+    public RequestHandlerProvider(JsonObject openApiDocument, JsonObject mongoDbConfig, JsonObject auth0Config) {
         JsonObject configuredDocument = applyExternalMongoConfig(openApiDocument, mongoDbConfig);
+        configuredDocument = applyExternalAuth0Config(configuredDocument, auth0Config);
         JsonObject effectiveDocument = configuredDocument.as(EffectiveOpenApiDoc.class).getJsonValue().getJsonObject();
         // Synthesized *after* EffectiveOpenApiDoc: these are framework pages, not Mongo-backed
         // collections, so they must never go through its per-path "x-dcentb.collections.<name>.
@@ -54,10 +69,11 @@ public class RequestHandlerProvider {
         effectiveDocument = effectiveDocument.as(EffectiveXUi.class).getJsonValue().getJsonObject();
         new ApiKeyProvisioner().provision(effectiveDocument);
         new JwtSecretProvisioner().provision(effectiveDocument);
+        new Auth0UserProvisioner().provision(effectiveDocument);
         pathConfigMapper = setupPathConfigMapper(effectiveDocument);
     }
 
-    private static final String[] HTML_UI_PATHS = {"/ui", "/ui/login", "/ui/logout"};
+    private static final String[] HTML_UI_PATHS = {"/ui", "/ui/login", "/ui/login/auth0", "/ui/callback", "/ui/logout"};
 
     /**
      * "/ui" (the dashboard), "/ui/login" and "/ui/logout" (sections 2 and 8). "/ui"'s
@@ -100,6 +116,10 @@ public class RequestHandlerProvider {
                 .put("/ui/login", JsonObject.EMPTY
                         .put("get", JsonObject.EMPTY.put("summary", "Log in").jsonValue())
                         .put("post", JsonObject.EMPTY.put("summary", "Log in").jsonValue()))
+                .put("/ui/login/auth0", JsonObject.EMPTY
+                        .put("get", JsonObject.EMPTY.put("summary", "Log in with Auth0").jsonValue()))
+                .put("/ui/callback", JsonObject.EMPTY
+                        .put("get", JsonObject.EMPTY.put("summary", "Auth0 login callback").jsonValue()))
                 .put("/ui/logout", JsonObject.EMPTY.put("post", JsonObject.EMPTY.put("summary", "Log out").jsonValue()));
 
         return document.put("paths", paths.jsonValue());
@@ -126,6 +146,50 @@ public class RequestHandlerProvider {
         return openApiDocument
                 .put(JsonArray.of(Processor.X_DCENTB, "mongodb", "connection"), connectionString)
                 .put(JsonArray.of(Processor.X_DCENTB, "mongodb", "db"), databaseName);
+    }
+
+    /**
+     * Auth0 browser login is only wired up - the "Auth0Session" security scheme only added at
+     * all - when it's fully configured, so every existing deployment/test that doesn't set
+     * these properties is completely unaffected. This matters beyond "unused code": every
+     * declared openIdConnect scheme gets a live OIDC discovery fetch the moment
+     * AuthenticationProcessor is built for any protected operation (see its constructor), so an
+     * incomplete or placeholder scheme checked into the document itself would break every
+     * authenticated request, not just Auth0 login. The client secret in particular must never
+     * live in the checked-in OpenAPI document either way - see
+     * dcentb/docs/auth0-browser-login-tutorial.md.
+     */
+    private static JsonObject applyExternalAuth0Config(JsonObject openApiDocument, JsonObject auth0Config) {
+        String openIdConnectUrl = auth0Config.get("openIdConnectUrl", JsonValue.NULL).getString();
+        String clientId = auth0Config.get("clientId", JsonValue.NULL).getString();
+        String clientSecret = auth0Config.get("clientSecret", JsonValue.NULL).getString();
+        if (isBlank(openIdConnectUrl) || isBlank(clientId) || isBlank(clientSecret)) {
+            return openApiDocument;
+        }
+        String redirectUri = auth0Config.get("redirectUri", JsonValue.NULL).getString();
+
+        // "userProvisioning" (see JwtAuthenticator's Javadoc): a verified Auth0 ID token only
+        // proves identity, not this app's own permissions - those come from the "auth0-users"
+        // collection, looked up by the token's "email" claim and provisioned declaratively via
+        // Auth0UserProvisioner from "x-dcentb.auth0UserGeneration" (see
+        // dcentb/docs/auth0-browser-login-tutorial.md).
+        JsonObject auth0SessionScheme = JsonObject.EMPTY
+                .put("type", "openIdConnect")
+                .put("openIdConnectUrl", openIdConnectUrl)
+                .put(Processor.X_DCENTB, JsonObject.EMPTY
+                        .put("audience", clientId)
+                        .put("userProvisioning", JsonObject.EMPTY
+                                .put("collection", Auth0UserProvisioner.DEFAULT_COLLECTION)
+                                .put("claim", "email")));
+
+        return openApiDocument
+                .put(JsonArray.of("components", "securitySchemes", "Auth0Session"), auth0SessionScheme.jsonValue())
+                .put(JsonArray.of(Processor.X_DCENTB, "auth0", "clientSecret"), clientSecret)
+                .put(JsonArray.of(Processor.X_DCENTB, "auth0", "redirectUri"), redirectUri);
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
     }
 
     private static PathConfigMapper setupPathConfigMapper(JsonObject openApiDocument) {

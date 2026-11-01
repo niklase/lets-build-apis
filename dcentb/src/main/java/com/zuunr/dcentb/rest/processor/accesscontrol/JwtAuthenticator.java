@@ -8,10 +8,16 @@ import com.auth0.jwt.JWT;
 import com.auth0.jwt.algorithms.Algorithm;
 import com.auth0.jwt.exceptions.JWTVerificationException;
 import com.auth0.jwt.interfaces.DecodedJWT;
+import com.zuunr.dcentb.rest.html.ContentNegotiation;
+import com.zuunr.dcentb.rest.html.CookieHeaderParser;
+import com.zuunr.dcentb.rest.html.SessionCookie;
 import com.zuunr.dcentb.rest.processor.Processor;
+import com.zuunr.dcentb.rest.processor.db.MongoJsonDBHandle;
+import com.zuunr.json.JsonArray;
 import com.zuunr.json.JsonObject;
 import com.zuunr.json.JsonValue;
 import com.zuunr.json.JsonValueFactory;
+import com.zuunr.mongodb.MongoJsonDB;
 
 import java.io.IOException;
 import java.net.MalformedURLException;
@@ -43,12 +49,29 @@ import java.util.concurrent.TimeUnit;
  *         openIdConnectUrl: "https://{tenant}.auth0.com/.well-known/openid-configuration"
  *         x-dcentb:
  *           audience: "{expected-aud-claim}"   # optional; validated if present
+ *           userProvisioning:                  # optional; see "User provisioning" below
+ *             collection: "auth0-users"
+ *             claim: "email"
+ *
+ * User provisioning: a verified JWT only proves *identity* (whatever claims the issuer put in
+ * it), not this app's own permissions/userId - those come from dcentb's own data, not a
+ * third-party issuer's claims. When "userProvisioning" is configured, "authenticatedUser" is
+ * looked up by the given claim (default "email") against a Mongo collection (default
+ * "auth0-users"), and that document - not the raw token claims - becomes "authenticatedUser",
+ * the same way ApiKeyAuthenticator's "authenticatedUser" is the matched api-keys document, not
+ * the api-key string itself. See Auth0UserProvisioner for how that collection gets populated,
+ * and dcentb/docs/auth0-browser-login-tutorial.md for the full picture. Without
+ * "userProvisioning" configured, behavior is unchanged: "authenticatedUser" is the raw token
+ * claims, as already relied on by the machine-to-machine "Auth0" scheme.
  */
 public class JwtAuthenticator extends Processor {
 
     private final String issuer;
     private final String audience;
     private final JwkProvider jwkProvider;
+    private final String userProvisioningCollection;
+    private final String userProvisioningClaim;
+    private final MongoJsonDB mongoJsonDB;
 
     public JwtAuthenticator(JsonValue config) {
         super(config);
@@ -71,8 +94,21 @@ public class JwtAuthenticator extends Processor {
             throw new IllegalStateException("OIDC discovery document at " + discoveryUrl + " is missing 'issuer' or 'jwks_uri'");
         }
 
-        this.audience = scheme.get(X_DCENTB, JsonObject.EMPTY).getJsonObject().get("audience", JsonValue.NULL).getString();
+        JsonObject schemeExtras = scheme.get(X_DCENTB, JsonObject.EMPTY).getJsonObject();
+        this.audience = schemeExtras.get("audience", JsonValue.NULL).getString();
         this.jwkProvider = buildJwkProvider(jwksUri);
+
+        JsonObject userProvisioning = schemeExtras.get("userProvisioning", JsonObject.EMPTY).getJsonObject();
+        String provisioningCollection = userProvisioning.get("collection", JsonValue.NULL).getString();
+        if (provisioningCollection != null && !provisioningCollection.isBlank()) {
+            this.userProvisioningCollection = provisioningCollection;
+            this.userProvisioningClaim = userProvisioning.get("claim", "email").getString();
+            this.mongoJsonDB = config.as(MongoJsonDBHandle.class).getMongoJsonDB();
+        } else {
+            this.userProvisioningCollection = null;
+            this.userProvisioningClaim = null;
+            this.mongoJsonDB = null;
+        }
     }
 
     private static JsonObject fetchDiscoveryDocument(String discoveryUrl) {
@@ -103,7 +139,23 @@ public class JwtAuthenticator extends Processor {
     @Override
     public JsonObject process(JsonObject requestContext) {
         JsonObject request = requestContext.get(REQUEST).getJsonObject();
+        JsonObject requestHeaders = request.get("headers", JsonObject.EMPTY).getJsonObject();
         String token = BearerTokenExtractor.extract(request);
+
+        /*
+         * Carries the same credential as the "authorization" header, but for a browser's own,
+         * non-header-capable navigation - mirrors ApiKeyAuthenticator's cookie fallback (see
+         * html-ui-rendering-design.md section 8). Only ever consulted when no Authorization
+         * header is present AND the request negotiated HTML, so JSON/API behavior - including
+         * the "Auth0" machine-to-machine scheme's own Bearer-header checks - is unchanged. A
+         * cookie-carried Auth0 ID token has a different "aud" than that scheme expects, so it
+         * simply fails this scheme's own audience check and AuthenticationProcessor moves on to
+         * try "Auth0Session" (or any other declared alternative) next.
+         */
+        if ((token == null || token.isEmpty()) && ContentNegotiation.wantsHtml(requestHeaders)) {
+            String cookieValue = CookieHeaderParser.parse(requestHeaders).get(SessionCookie.NAME, JsonValue.NULL).getString();
+            token = cookieValue == null ? "" : cookieValue;
+        }
 
         if (token == null || token.isEmpty()) {
             return requestContext.put(RESPONSE, JsonObject.EMPTY.put("status", 401).put("message", "Missing bearer token"));
@@ -122,11 +174,42 @@ public class JwtAuthenticator extends Processor {
             DecodedJWT verified = verification.build().verify(token);
 
             String payloadJson = new String(Base64.getUrlDecoder().decode(verified.getPayload()), StandardCharsets.UTF_8);
-            JsonObject authenticatedUser = JsonValueFactory.create(payloadJson).getJsonObject();
+            JsonObject tokenClaims = JsonValueFactory.create(payloadJson).getJsonObject();
 
-            return requestContext.put("authenticatedUser", authenticatedUser);
+            if (userProvisioningCollection == null) {
+                return requestContext.put("authenticatedUser", tokenClaims);
+            }
+            return lookUpProvisionedUser(requestContext, tokenClaims);
         } catch (JWTVerificationException | JwkException | IllegalArgumentException e) {
             return requestContext.put(RESPONSE, JsonObject.EMPTY.put("status", 401).put("message", "Invalid bearer token"));
         }
+    }
+
+    /**
+     * 403, not 401: the token itself is already verified at this point, so the caller's
+     * *identity* is known - what's missing is dcentb's own provisioning record for it, which is
+     * a permissions/authorization gap, not a credential one.
+     */
+    private JsonObject lookUpProvisionedUser(JsonObject requestContext, JsonObject tokenClaims) {
+        String lookupValue = tokenClaims.get(userProvisioningClaim, JsonValue.NULL).getString();
+        if (lookupValue == null || lookupValue.isEmpty()) {
+            return requestContext.put(RESPONSE, JsonObject.EMPTY.put("status", 403)
+                    .put("message", "Token is missing the '" + userProvisioningClaim + "' claim required to look up permissions"));
+        }
+
+        JsonObject findCommand = JsonObject.EMPTY.put("find", JsonObject.EMPTY
+                .put("collection", userProvisioningCollection)
+                .put("filter", JsonObject.EMPTY.put("_id", JsonArray.of(JsonObject.EMPTY.put("$eq", lookupValue))))
+                .put("limit", 1));
+        JsonObject result = mongoJsonDB.runCommand(findCommand);
+        JsonArray firstBatch = result.get("cursor", JsonObject.EMPTY).get("firstBatch", JsonArray.EMPTY).getJsonArray();
+
+        if (firstBatch.isEmpty()) {
+            return requestContext.put(RESPONSE, JsonObject.EMPTY.put("status", 403)
+                    .put("message", "Authenticated, but not provisioned in '" + userProvisioningCollection + "'. Contact an administrator."));
+        }
+
+        JsonObject authenticatedUser = firstBatch.get(0).getJsonObject().remove("_id");
+        return requestContext.put("authenticatedUser", authenticatedUser);
     }
 }

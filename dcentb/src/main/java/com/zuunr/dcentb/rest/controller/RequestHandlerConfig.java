@@ -3,6 +3,8 @@ package com.zuunr.dcentb.rest.controller;
 import com.zuunr.dcentb.rest.requesthandler.CUDItemRequestHandler;
 import com.zuunr.dcentb.rest.requesthandler.ReadCollectionRequestHandler;
 import com.zuunr.dcentb.rest.requesthandler.ReadItemRequestHandler;
+import com.zuunr.dcentb.rest.requesthandler.html.Auth0CallbackRequestHandler;
+import com.zuunr.dcentb.rest.requesthandler.html.Auth0LoginRedirectRequestHandler;
 import com.zuunr.dcentb.rest.requesthandler.html.CollectionsIndexRequestHandler;
 import com.zuunr.dcentb.rest.requesthandler.html.LoginPageRequestHandler;
 import com.zuunr.dcentb.rest.requesthandler.html.LoginSubmitRequestHandler;
@@ -39,6 +41,10 @@ public class RequestHandlerConfig {
         // so they're never mistaken for a declared API collection's own GET/POST.
         if (isMethod("get") && "/ui".equals(path)) {
             requestHandler = config.as(CollectionsIndexRequestHandler.class);
+        } else if (isMethod("get") && "/ui/login/auth0".equals(path)) {
+            requestHandler = config.as(Auth0LoginRedirectRequestHandler.class);
+        } else if (isMethod("get") && "/ui/callback".equals(path)) {
+            requestHandler = config.as(Auth0CallbackRequestHandler.class);
         } else if (isMethod("get") && "/ui/login".equals(path)) {
             requestHandler = config.as(LoginPageRequestHandler.class);
         } else if (isMethod("post") && "/ui/login".equals(path)) {
