@@ -84,8 +84,14 @@ public class Auth0CallbackProcessor extends Processor {
 
         JsonObject syntheticRequest = request.put(JsonArray.of("headers", "authorization"), JsonArray.of("Bearer " + idToken));
         JsonObject verification = idTokenVerifier.process(JsonObject.EMPTY.put(REQUEST, syntheticRequest));
-        if (verification.get(RESPONSE) != null) {
-            return errorPage(requestContext, "Login failed: Auth0 ID token could not be verified.");
+        JsonValue verificationResponse = verification.get(RESPONSE);
+        if (verificationResponse != null) {
+            // JwtAuthenticator's own message distinguishes "the token itself didn't verify"
+            // (bad signature/issuer/audience) from "it verified fine but you're not in
+            // auth0-users yet" - collapsing both into one generic message here is exactly what
+            // made this impossible to self-diagnose; see dcentb/docs/auth0-browser-login-tutorial.md.
+            String reason = verificationResponse.getJsonObject().get("message", JsonValue.NULL).getString();
+            return errorPage(requestContext, "Login failed: " + (reason != null ? reason : "Auth0 ID token could not be verified."));
         }
 
         JsonObject headers = JsonObject.EMPTY
