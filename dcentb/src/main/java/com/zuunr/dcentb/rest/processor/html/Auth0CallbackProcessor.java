@@ -43,7 +43,13 @@ public class Auth0CallbackProcessor extends Processor {
                 .get("components", JsonObject.EMPTY).getJsonObject()
                 .get("securitySchemes", JsonObject.EMPTY).getJsonObject()
                 .get("Auth0Session", JsonObject.EMPTY).getJsonObject();
-        this.idTokenVerifier = auth0SessionScheme.jsonValue().as(JwtAuthenticator.class);
+        // JwtAuthenticator only needs Mongo when the scheme itself configures
+        // "userProvisioning" - merged in here the same way AuthenticationProcessor.
+        // buildAuthenticator already does for every other JwtAuthenticator instance, since this
+        // one is built directly from the bare scheme object rather than through that path.
+        JsonObject mongoConfig = config.getJsonObject().get(X_DCENTB, JsonObject.EMPTY).getJsonObject().get("mongodb", JsonObject.EMPTY).getJsonObject();
+        JsonObject auth0SessionSchemeWithMongo = auth0SessionScheme.put(JsonArray.of(X_DCENTB, "mongodb"), mongoConfig.jsonValue());
+        this.idTokenVerifier = auth0SessionSchemeWithMongo.jsonValue().as(JwtAuthenticator.class);
     }
 
     /** Test-only seam: skips the Spring-context lookup renderer() would otherwise do on first use. */
