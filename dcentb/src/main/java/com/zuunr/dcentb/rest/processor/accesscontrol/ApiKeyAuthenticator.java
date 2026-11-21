@@ -5,9 +5,11 @@ import com.zuunr.dcentb.rest.html.CookieHeaderParser;
 import com.zuunr.dcentb.rest.html.SessionCookie;
 import com.zuunr.dcentb.rest.processor.Processor;
 import com.zuunr.dcentb.rest.processor.db.MongoJsonDBHandle;
+import com.zuunr.dcentb.rest.util.ApiErrorResponses;
 import com.zuunr.json.JsonArray;
 import com.zuunr.json.JsonObject;
 import com.zuunr.json.JsonValue;
+import com.zuunr.json.schema.JsonSchema;
 import com.zuunr.mongodb.MongoJsonDB;
 
 public class ApiKeyAuthenticator extends Processor {
@@ -49,7 +51,18 @@ public class ApiKeyAuthenticator extends Processor {
         }
 
         if (apiKey.isEmpty()) {
-            return requestContext.put(RESPONSE, JsonObject.EMPTY.put("status", 401).put("message", "Missing api-key"));
+            // "api-key", like "authorization", is a header: its real JSON shape is an array of
+            // string values, not a single string - so a present-but-blank header ([""] or [])
+            // is caught by "contains" (at least one non-empty element), not a bare "minLength"
+            // on the array itself. required (header absent) and contains both report the same
+            // description, matching the single apiKey.isEmpty() condition above.
+            JsonSchema schema = JsonObject.EMPTY
+                    .put(JsonArray.of("properties", "request", "properties", "headers", "required"), JsonArray.of("api-key"))
+                    .put(JsonArray.of("properties", "request", "properties", "headers", "description"), "Missing api-key")
+                    .put(JsonArray.of("properties", "request", "properties", "headers", "properties", "api-key", "contains", "minLength"), 1)
+                    .put(JsonArray.of("properties", "request", "properties", "headers", "properties", "api-key", "description"), "Missing api-key")
+                    .as(JsonSchema.class);
+            return requestContext.put(RESPONSE, ApiErrorResponses.respond(401, requestContext.jsonValue(), schema));
         }
 
         JsonObject findCommand = JsonObject.EMPTY.put("find", JsonObject.EMPTY
@@ -62,7 +75,8 @@ public class ApiKeyAuthenticator extends Processor {
         JsonArray firstBatch = result.get("cursor", JsonObject.EMPTY).get("firstBatch", JsonArray.EMPTY).getJsonArray();
 
         if (firstBatch.isEmpty()) {
-            return requestContext.put(RESPONSE, JsonObject.EMPTY.put("status", 401).put("message", "Invalid api-key"));
+            JsonSchema schema = ApiErrorResponses.constFail(JsonArray.of("request", "headers"), "api-key", JsonValue.NULL, "Invalid api-key");
+            return requestContext.put(RESPONSE, ApiErrorResponses.respond(401, requestContext.jsonValue(), schema));
         }
 
         JsonObject authenticatedUser = firstBatch.get(0).getJsonObject().remove("_id");

@@ -24,16 +24,17 @@
     }
   },
   "then": {
-    "errors": {
-      "/request/body": {
+    "errors": [
+      {
+        "field": "/request/body",
         "rejectedValue": {
           "name": "Peter"
         },
-        "violations": {
-          "/properties/request/properties/body/type": "string"
-        }
+        "violations": [
+          { "keyword": "/properties/request/properties/body/type", "value": "string" }
+        ]
       }
-    },
+    ],
     "ok": false
   }
 }

@@ -1,6 +1,7 @@
 package com.zuunr.dcentb.rest.processor.db;
 
 import com.zuunr.dcentb.rest.processor.Processor;
+import com.zuunr.dcentb.rest.util.ApiErrorResponses;
 import com.zuunr.json.JsonArray;
 import com.zuunr.json.JsonObject;
 import com.zuunr.json.JsonValue;
@@ -22,8 +23,10 @@ public class DatabaseCommandResponseVerifier extends Processor {
                 JsonArray writeErrors = mongoResult.get("writeErrors", JsonValue.NULL).getJsonArray();
                 if (writeErrors != null && !writeErrors.isEmpty()) {
                     int code = writeErrors.get(0).get("code").getInteger();
-                    int status = code == 11000 ? 409 : 500;
-                    return requestContext.put("response", JsonObject.EMPTY.put("status", status));
+                    if (code == 11000) {
+                        return requestContext.put("response", conflictResponse("The request conflicts with the current state of the resource."));
+                    }
+                    return requestContext.put("response", JsonObject.EMPTY.put("status", 500));
                 }
                 // A delete command matching zero documents (DatabaseCUDItemCommandCreator's
                 // "_id AND meta.etag" precondition) means the item was modified or deleted by
@@ -37,12 +40,21 @@ public class DatabaseCommandResponseVerifier extends Processor {
                 if (deleteCommand != null) {
                     Integer deletedCount = mongoResult.get("n", JsonValue.NULL).getInteger();
                     if (deletedCount != null && deletedCount == 0) {
-                        return requestContext.put("response", JsonObject.EMPTY.put("status", 409));
+                        return requestContext.put("response", conflictResponse("The resource was modified or removed by another request before this one completed."));
                     }
                 }
             }
         }
 
         return requestContext;
+    }
+
+    // No real request field is at fault for a backend conflict (it's a concurrent write
+    // outcome, not something the client's request itself got wrong), so this is a deliberate,
+    // synthetic violation rather than a validation of a real field. "backend", never "database"
+    // or "Mongo" - the client-facing API has no concept of what storage backs it.
+    private static JsonObject conflictResponse(String description) {
+        JsonValue instance = JsonObject.EMPTY.put("conflict", true).jsonValue();
+        return ApiErrorResponses.respond(409, instance, ApiErrorResponses.constFail(JsonArray.EMPTY, "conflict", JsonValue.FALSE, description));
     }
 }

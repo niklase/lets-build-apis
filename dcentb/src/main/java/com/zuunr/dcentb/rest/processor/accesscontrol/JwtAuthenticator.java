@@ -13,10 +13,12 @@ import com.zuunr.dcentb.rest.html.CookieHeaderParser;
 import com.zuunr.dcentb.rest.html.SessionCookie;
 import com.zuunr.dcentb.rest.processor.Processor;
 import com.zuunr.dcentb.rest.processor.db.MongoJsonDBHandle;
+import com.zuunr.dcentb.rest.util.ApiErrorResponses;
 import com.zuunr.json.JsonArray;
 import com.zuunr.json.JsonObject;
 import com.zuunr.json.JsonValue;
 import com.zuunr.json.JsonValueFactory;
+import com.zuunr.json.schema.JsonSchema;
 import com.zuunr.mongodb.MongoJsonDB;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -162,7 +164,7 @@ public class JwtAuthenticator extends Processor {
         }
 
         if (token == null || token.isEmpty()) {
-            return requestContext.put(RESPONSE, JsonObject.EMPTY.put("status", 401).put("message", "Missing bearer token"));
+            return requestContext.put(RESPONSE, BearerTokenExtractor.missingBearerTokenResponse(requestContext));
         }
 
         try {
@@ -190,7 +192,7 @@ public class JwtAuthenticator extends Processor {
             // issuer/clock-skew problem was completely invisible server-side too - see
             // dcentb/docs/auth0-browser-login-tutorial.md "Troubleshooting".
             LOGGER.warn("JWT verification failed (expected issuer={}, expected audience={}): {}", issuer, audience, e.getMessage());
-            return requestContext.put(RESPONSE, JsonObject.EMPTY.put("status", 401).put("message", "Invalid bearer token"));
+            return requestContext.put(RESPONSE, BearerTokenExtractor.invalidBearerTokenResponse(requestContext));
         }
     }
 
@@ -202,8 +204,16 @@ public class JwtAuthenticator extends Processor {
     private JsonObject lookUpProvisionedUser(JsonObject requestContext, JsonObject tokenClaims) {
         String lookupValue = tokenClaims.get(userProvisioningClaim, JsonValue.NULL).getString();
         if (lookupValue == null || lookupValue.isEmpty()) {
-            return requestContext.put(RESPONSE, JsonObject.EMPTY.put("status", 403)
-                    .put("message", "Token is missing the '" + userProvisioningClaim + "' claim required to look up permissions"));
+            String description = "Token is missing the '" + userProvisioningClaim + "' claim required to look up permissions";
+            // required (claim absent) and minLength (claim present but empty) both report the
+            // same description, matching the single condition (lookupValue null-or-empty) above.
+            JsonSchema schema = JsonObject.EMPTY
+                    .put(JsonArray.of("required"), JsonArray.of(userProvisioningClaim))
+                    .put(JsonArray.of("description"), description)
+                    .put(JsonArray.of("properties", userProvisioningClaim, "minLength"), 1)
+                    .put(JsonArray.of("properties", userProvisioningClaim, "description"), description)
+                    .as(JsonSchema.class);
+            return requestContext.put(RESPONSE, ApiErrorResponses.respond(403, tokenClaims.jsonValue(), schema));
         }
 
         JsonObject findCommand = JsonObject.EMPTY.put("find", JsonObject.EMPTY
@@ -214,8 +224,12 @@ public class JwtAuthenticator extends Processor {
         JsonArray firstBatch = result.get("cursor", JsonObject.EMPTY).get("firstBatch", JsonArray.EMPTY).getJsonArray();
 
         if (firstBatch.isEmpty()) {
-            return requestContext.put(RESPONSE, JsonObject.EMPTY.put("status", 403)
-                    .put("message", "Authenticated, but not provisioned in '" + userProvisioningCollection + "'. Contact an administrator."));
+            // No real request field is at fault here (it's a Mongo lookup result), so this is a
+            // deliberate, synthetic violation rather than a validation of a real request field.
+            JsonSchema schema = ApiErrorResponses.constFail(JsonArray.EMPTY, "provisioned", JsonValue.TRUE,
+                    "Authenticated, but not provisioned in '" + userProvisioningCollection + "'. Contact an administrator.");
+            JsonValue instance = JsonObject.EMPTY.put("provisioned", false).jsonValue();
+            return requestContext.put(RESPONSE, ApiErrorResponses.respond(403, instance, schema));
         }
 
         JsonObject authenticatedUser = firstBatch.get(0).getJsonObject().remove("_id");

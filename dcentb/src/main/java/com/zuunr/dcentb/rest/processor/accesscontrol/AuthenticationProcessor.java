@@ -1,6 +1,7 @@
 package com.zuunr.dcentb.rest.processor.accesscontrol;
 
 import com.zuunr.dcentb.rest.processor.Processor;
+import com.zuunr.dcentb.rest.util.ApiErrorResponses;
 import com.zuunr.json.JsonArray;
 import com.zuunr.json.JsonObject;
 import com.zuunr.json.JsonValue;
@@ -124,9 +125,14 @@ public class AuthenticationProcessor extends Processor {
         // "lastFailureResponse" ended up holding is an artifact of securitySchemes' hash-map
         // iteration order, not of anything the caller actually sent - naming that one scheme
         // would be misleading, so fall back to a message that doesn't single one out.
+        // No single real request field is at fault when several schemes were all tried and
+        // all failed (which one would even be named is ambiguous, see above), so this is a
+        // deliberate, synthetic violation rather than a validation of a real field.
         JsonObject failureResponse = alternatives.size() == 1
                 ? lastFailureResponse
-                : JsonObject.EMPTY.put("status", 401).put("message", "Authentication failed. See OpenAPI document for valid options.");
+                : ApiErrorResponses.respond(401, JsonObject.EMPTY.put("authenticated", false).jsonValue(),
+                        ApiErrorResponses.constFail(JsonArray.EMPTY, "authenticated", JsonValue.TRUE,
+                                "Authentication failed. See OpenAPI document for valid options."));
 
         return CredentialHeaderRedactor.redact(requestContext.put(RESPONSE, failureResponse));
     }

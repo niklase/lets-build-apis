@@ -23,14 +23,15 @@
     }
   },
   "then": {
-    "errors": {
-      "/request/body": {
-        "violations": {
-          "/properties/request/properties/body/description": "Body must be of media type: application/json",
-          "/properties/request/properties/body/format": "json"
-        }
+    "errors": [
+      {
+        "field": "/request/body",
+        "violations": [
+          { "keyword": "/properties/request/properties/body/description", "value": "Body must be of media type: application/json" },
+          { "keyword": "/properties/request/properties/body/format", "value": "json" }
+        ]
       }
-    },
+    ],
     "ok": false
   }
 }

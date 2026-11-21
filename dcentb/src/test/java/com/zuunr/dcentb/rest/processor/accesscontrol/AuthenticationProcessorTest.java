@@ -12,6 +12,7 @@ import java.time.Instant;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Covers AuthenticationProcessor's dispatch/override logic (not scheme-specific
@@ -84,9 +85,14 @@ class AuthenticationProcessorTest {
         // tied to what was actually sent - so neither scheme should be named in the response.
         JsonObject result = processor.process(requestContextWithBearer(null));
 
-        assertEquals(401, result.get("response").getJsonObject().get("status").getInteger());
-        assertEquals("Authentication failed. See OpenAPI document for valid options.",
-                result.get("response").getJsonObject().get("message").getString());
+        JsonObject response = result.get("response").getJsonObject();
+        assertEquals(401, response.get("status").getInteger());
+        JsonArray errors = response.get("body").getJsonObject().get("errors").getJsonArray();
+        assertEquals(1, errors.size());
+        assertEquals("/authenticated", errors.get(0).getJsonObject().get("field").getString());
+        JsonArray violations = errors.get(0).getJsonObject().get("violations").getJsonArray();
+        JsonValue expectedMessage = JsonValue.of("Authentication failed. See OpenAPI document for valid options.");
+        assertTrue(violations.stream().anyMatch(violation -> expectedMessage.equals(violation.getJsonObject().get("value"))));
     }
 
     @Test

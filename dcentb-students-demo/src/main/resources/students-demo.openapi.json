@@ -1,6 +1,41 @@
 {
   "components": {
     "schemas": {
+      "ApiErrorResponse": {
+        "type": "object",
+        "required": ["errors"],
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["field", "violations"],
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "rejectedValue": {},
+                "violations": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["keyword", "value"],
+                    "properties": {
+                      "keyword": {
+                        "type": "string"
+                      },
+                      "value": {}
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "Meta_collection_v1": {
         "type": "object"
       },
@@ -341,22 +376,29 @@
                   "as-admin-get-all-with-special-ids-in-abc123-def456-failing": {
                     "summary": "As admin, get all with special ids (in=abc123,def456) failing",
                     "value": {
-                      "errors": {
-                        "/request/query/filter.meta.id.in": {
+                      "errors": [
+                        {
+                          "field": "/request/query/filter.meta.id.in",
                           "rejectedValue": [
                             "abc123,def456"
                           ],
-                          "violations": {
-                            "/properties/request/properties/query/additionalProperties": false,
-                            "description": "Property 'filter.meta.id.in' has not been defined and schema does not allow additional properties"
-                          }
+                          "violations": [
+                            {
+                              "keyword": "/properties/request/properties/query/additionalProperties",
+                              "value": false
+                            },
+                            {
+                              "keyword": "description",
+                              "value": "Property 'filter.meta.id.in' has not been defined and schema does not allow additional properties"
+                            }
+                          ]
                         }
-                      }
+                      ]
                     }
                   }
                 },
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             },
@@ -366,7 +408,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             },
@@ -418,7 +460,7 @@
                   }
                 },
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             },
@@ -588,7 +630,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             },
@@ -598,7 +640,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             },
@@ -608,7 +650,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             },
@@ -618,7 +660,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             },
@@ -789,7 +831,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             },
@@ -799,7 +841,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             },
@@ -831,7 +873,7 @@
                   }
                 },
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             },
@@ -913,7 +955,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             },
@@ -923,7 +965,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             },
@@ -933,7 +975,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             },
@@ -945,18 +987,35 @@
                 "examples": {
                   "as-admin-delete-non-existing-student": {
                     "summary": "As Admin, delete non-existing student",
-                    "value": {}
+                    "value": {
+                      "errors": [
+                        {
+                          "field": "/currentState",
+                          "rejectedValue": null,
+                          "violations": [
+                            {
+                              "keyword": "/properties/currentState/type",
+                              "value": "object"
+                            },
+                            {
+                              "keyword": "/properties/currentState/description",
+                              "value": "Resource not found"
+                            }
+                          ]
+                        }
+                      ]
+                    }
                   },
                   "as-peter-delete-student-anna": {
                     "summary": "As Peter, delete student Anna",
                     "value": {
                       "errors": [],
-                      "message": "Invalid request"
+                      "message": "Not found"
                     }
                   }
                 },
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             },
@@ -966,7 +1025,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             },
@@ -1249,20 +1308,27 @@
                   "as-admin-cannot-change-studentid": {
                     "summary": "As admin, cannot change studentId",
                     "value": {
-                      "errors": {
-                        "/request/body/studentId": {
+                      "errors": [
+                        {
+                          "field": "/request/body/studentId",
                           "rejectedValue": "newId",
-                          "violations": {
-                            "/properties/request/properties/body/allOf/0/additionalProperties": false,
-                            "description": "Property 'studentId' has not been defined and schema does not allow additional properties"
-                          }
+                          "violations": [
+                            {
+                              "keyword": "/properties/request/properties/body/allOf/0/additionalProperties",
+                              "value": false
+                            },
+                            {
+                              "keyword": "description",
+                              "value": "Property 'studentId' has not been defined and schema does not allow additional properties"
+                            }
+                          ]
                         }
-                      }
+                      ]
                     }
                   }
                 },
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             },
@@ -1272,7 +1338,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             },
@@ -1306,7 +1372,7 @@
                   }
                 },
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             },
@@ -1320,19 +1386,19 @@
                     "summary": "As student student-s1 (anna), failing to update email of  robert",
                     "value": {
                       "errors": [],
-                      "message": "Invalid request"
+                      "message": "Not found"
                     }
                   },
                   "as-teacher-b-failing-to-set-grade-of-a-student-who-has-teach": {
                     "summary": "As teacher-B, failing to set grade of a student who has teacher-A and gets a 404",
                     "value": {
                       "errors": [],
-                      "message": "Invalid request"
+                      "message": "Not found"
                     }
                   }
                 },
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             },
@@ -1345,8 +1411,9 @@
                   "as-admin-cannot-set-grade-to-other-than-f-when-attendanceper": {
                     "summary": "As admin, cannot set grade to other than F when attendancePercent is less than 50",
                     "value": {
-                      "errors": {
-                        "/newState/attendancePercent": {
+                      "errors": [
+                        {
+                          "field": "/newState/attendancePercent",
                           "rejectedValue": 30,
                           "violations": [
                             {
@@ -1355,7 +1422,8 @@
                             }
                           ]
                         },
-                        "/newState/grade": {
+                        {
+                          "field": "/newState/grade",
                           "rejectedValue": "D",
                           "violations": [
                             {
@@ -1366,136 +1434,12 @@
                             }
                           ]
                         }
-                      },
-                      "schema": {
-                        "$ref": "#/x-dcentb/collections/students/stateTransitionSchema",
-                        "x-dcentb": {
-                          "collections": {
-                            "students": {
-                              "permissions": {
-                                "admin": {
-                                  "readCollection": {},
-                                  "readItem": {},
-                                  "writeItem": {}
-                                },
-                                "student": {
-                                  "readCollection": {
-                                    "properties": {
-                                      "description": "This is the 'items' property of the collection that is of type array (which is described by a keyword that is also called 'items' which contains the schema for every item in the array)",
-                                      "items": {
-                                        "items": {
-                                          "$ref": "#/x-dcentb/collections/students/permissions/student/readItem"
-                                        },
-                                        "type": "array"
-                                      }
-                                    }
-                                  },
-                                  "readItem": {
-                                    "properties": {
-                                      "meta": {
-                                        "properties": {
-                                          "etag": false
-                                        }
-                                      },
-                                      "studentId": {
-                                        "const": {
-                                          "$data": "/authenticatedUser/userId"
-                                        }
-                                      }
-                                    },
-                                    "required": [
-                                      "studentId"
-                                    ]
-                                  },
-                                  "writeItem": {
-                                    "additionalProperties": false,
-                                    "properties": {
-                                      "email": true,
-                                      "studentId": {
-                                        "const": {
-                                          "$data": "#/authenticatedUser/userId"
-                                        }
-                                      }
-                                    }
-                                  }
-                                },
-                                "teacher": {
-                                  "readCollection": {
-                                    "properties": {
-                                      "items": {
-                                        "items": {
-                                          "$ref": "#/x-dcentb/collections/students/permissions/teacher/readItem"
-                                        },
-                                        "type": "array"
-                                      }
-                                    }
-                                  },
-                                  "readItem": {
-                                    "properties": {
-                                      "teacherId": {
-                                        "const": {
-                                          "$data": "#/authenticatedUser/userId"
-                                        }
-                                      }
-                                    },
-                                    "required": [
-                                      "teacherId"
-                                    ]
-                                  },
-                                  "writeItem": {
-                                    "teacherId": {
-                                      "const": {
-                                        "$data": "#/authenticatedUser/userId"
-                                      }
-                                    }
-                                  }
-                                }
-                              },
-                              "stateTransitionSchema": {
-                                "properties": {
-                                  "newState": {
-                                    "anyOf": [
-                                      {
-                                        "properties": {
-                                          "attendancePercent": {
-                                            "minimum": 50
-                                          },
-                                          "grade": {
-                                            "enum": [
-                                              "A",
-                                              "B",
-                                              "C",
-                                              "D",
-                                              "E"
-                                            ]
-                                          }
-                                        }
-                                      },
-                                      {
-                                        "properties": {
-                                          "attendancePercent": {
-                                            "minimum": 0
-                                          },
-                                          "grade": {
-                                            "enum": [
-                                              "F"
-                                            ]
-                                          }
-                                        }
-                                      }
-                                    ]
-                                  }
-                                }
-                              }
-                            }
-                          }
-                        }
-                      }
+                      ]
                     }
                   }
                 },
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             },
@@ -1694,7 +1638,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             },
@@ -1704,7 +1648,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             },
@@ -1714,7 +1658,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             },
@@ -1727,8 +1671,9 @@
                   "as-admin-create-a-new-student-peter-after-peter-has-already": {
                     "summary": "As admin, Create a new student Peter after Peter has already been created but where name is spelled differently",
                     "value": {
-                      "errors": {
-                        "/currentState": {
+                      "errors": [
+                        {
+                          "field": "/currentState",
                           "rejectedValue": {
                             "attendancePercent": 92,
                             "email": "peter@example.com",
@@ -1751,21 +1696,15 @@
                             }
                           ]
                         }
-                      },
-                      "schema": {
-                        "properties": {
-                          "currentState": {
-                            "const": null
-                          }
-                        }
-                      }
+                      ]
                     }
                   },
                   "as-admin-fails-to-update-email-with-put": {
                     "summary": "As admin, fails to update email with PUT",
                     "value": {
-                      "errors": {
-                        "/currentState": {
+                      "errors": [
+                        {
+                          "field": "/currentState",
                           "rejectedValue": {
                             "attendancePercent": 100,
                             "email": "ANNA@example.com",
@@ -1788,19 +1727,12 @@
                             }
                           ]
                         }
-                      },
-                      "schema": {
-                        "properties": {
-                          "currentState": {
-                            "const": null
-                          }
-                        }
-                      }
+                      ]
                     }
                   }
                 },
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             },
@@ -1972,7 +1904,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             },
@@ -1982,7 +1914,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             },
@@ -2034,7 +1966,7 @@
                   }
                 },
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             },
@@ -2149,7 +2081,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             },
@@ -2159,7 +2091,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             },
@@ -2169,7 +2101,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             },
@@ -2179,7 +2111,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             },
@@ -2248,7 +2180,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             },
@@ -2258,7 +2190,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             },
@@ -2268,7 +2200,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             },
@@ -2278,7 +2210,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             },
@@ -2354,7 +2286,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             },
@@ -2364,7 +2296,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             },
@@ -2374,7 +2306,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             },
@@ -2384,7 +2316,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             },
@@ -2394,7 +2326,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             },

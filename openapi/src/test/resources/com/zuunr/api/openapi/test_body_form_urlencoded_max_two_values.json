@@ -39,8 +39,9 @@
   },
   "then": {
     "ok": false,
-    "errors": {
-      "": {
+    "errors": [
+      {
+        "field": "",
         "rejectedValue": {
           "b": [
             "true",
@@ -48,22 +49,21 @@
             "false"
           ]
         },
-        "violations": {
-          "/required": [
-            "c"
-          ]
-        }
+        "violations": [
+          { "keyword": "/required", "value": ["c"] }
+        ]
       },
-      "/b": {
+      {
+        "field": "/b",
         "rejectedValue": [
           "true",
           "false",
           "false"
         ],
-        "violations": {
-          "/properties/b/maxItems": 2
-        }
+        "violations": [
+          { "keyword": "/properties/b/maxItems", "value": 2 }
+        ]
       }
-    }
+    ]
   }
 }

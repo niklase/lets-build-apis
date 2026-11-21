@@ -21,14 +21,15 @@
         { "when": { "request": { "uri": "/test?anInteger=ABC123" } } },
         {
           "then": {
-            "errors": {
-              "/request/query/anInteger/0": {
+            "errors": [
+              {
+                "field": "/request/query/anInteger/0",
                 "rejectedValue": "ABC123",
-                "violations": {
-                  "/properties/request/properties/query/properties/anInteger/items/type": "integer"
-                }
+                "violations": [
+                  { "keyword": "/properties/request/properties/query/properties/anInteger/items/type", "value": "integer" }
+                ]
               }
-            },
+            ],
             "ok": false
           },
           "meta": {}

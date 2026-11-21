@@ -65,11 +65,11 @@ public class StateTransitionValidator extends Processor {
             result = jsonSchemaValidator.validate(instance, schema, OutputStructure.DETAILED);
         }
         if (JsonValue.FALSE.equals(result.get("valid"))) {
+            JsonArray errors = ApiErrorCreator.ERROR_ARRAY_WITH_VIOLATIONS_ARRAY.createErrors(result, instance, schema).getJsonArray();
             return requestContext
                     .put("response", JsonObject.EMPTY
                             .put("status", 409)
-                            .put("body", ApiErrorCreator.ERROR_ARRAY_WITH_VIOLATIONS_ARRAY
-                                    .createErrorsAndSchemaObject(result, instance, schema)));
+                            .put("body", JsonObject.EMPTY.put("errors", errors)));
         }
         return requestContext;
     }

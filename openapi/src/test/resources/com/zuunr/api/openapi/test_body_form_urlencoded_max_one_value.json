@@ -29,16 +29,17 @@
   },
   "then": {
     "ok": false,
-    "errors": {
-      "/b": {
+    "errors": [
+      {
+        "field": "/b",
         "rejectedValue": [
           "true",
           "false"
         ],
-        "violations": {
-          "/properties/b/maxItems": 1
-        }
+        "violations": [
+          { "keyword": "/properties/b/maxItems", "value": 1 }
+        ]
       }
-    }
+    ]
   }
 }

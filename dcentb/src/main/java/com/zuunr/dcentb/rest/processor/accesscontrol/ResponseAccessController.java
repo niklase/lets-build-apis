@@ -25,13 +25,12 @@ public class ResponseAccessController extends Processor {
 
         JsonObject response = requestContext.get(RESPONSE, JsonObject.EMPTY).getJsonObject();
 
-        switch (response.get("status").getInteger()) {
-            case 400, 401, 403: {
-                break;
-            }
-            default: {
-                requestContext = filterResponse(requestContext);
-            }
+        // Every error body (4xx/5xx) is already in its final, uniform shape by the time it
+        // reaches here - response-schema filtering is only meaningful for an actual resource
+        // body, so any error status skips it entirely rather than risking the per-role schema
+        // stripping fields an error body was never designed to have.
+        if (response.get("status").getInteger() < 400) {
+            requestContext = filterResponse(requestContext);
         }
         return requestContext;
     }
@@ -45,16 +44,12 @@ public class ResponseAccessController extends Processor {
 
         JsonValue status = response.get("status");
 
-        JsonValue body = response.get("body");
         JsonSchemaValidator validator = new JsonSchemaValidator();
         JsonValue filteredRequestContext = validator.filter(requestContext.jsonValue(), responseFilterSchema.as(JsonSchema.class));
         filteredRequestContext = filteredRequestContext == null ? JsonObject.EMPTY.jsonValue() : filteredRequestContext;
         JsonObject filteredResponse = filteredRequestContext.get(RESPONSE, JsonObject.EMPTY).getJsonObject();
 
         filteredResponse = filteredResponse.put("status", status); // status should never be filtered out
-        if (status.getInteger() == 400) {
-            filteredResponse = filteredResponse.put("body", body);
-        }
 
         JsonValue filteredResponseBody = filteredResponse.get("body");
 

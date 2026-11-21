@@ -36,14 +36,15 @@
     }
   },
   "then": {
-    "errors": {
-      "/request/query/age/0": {
+    "errors": [
+      {
+        "field": "/request/query/age/0",
         "rejectedValue": "thirtythree",
-        "violations": {
-          "/properties/request/properties/query/properties/age/items/type": "integer"
-        }
+        "violations": [
+          { "keyword": "/properties/request/properties/query/properties/age/items/type", "value": "integer" }
+        ]
       }
-    },
+    ],
     "ok": false
   }
 }

@@ -23,8 +23,9 @@
     }
   },
   "then": {
-    "errors": {
-      "/request": {
+    "errors": [
+      {
+        "field": "/request",
         "rejectedValue": {
           "uri": "/somePath",
           "headers": {
@@ -33,13 +34,11 @@
             ]
           }
         },
-        "violations": {
-          "/properties/request/required": [
-            "body"
-          ]
-        }
+        "violations": [
+          { "keyword": "/properties/request/required", "value": ["body"] }
+        ]
       }
-    },
+    ],
     "ok": false
   }
 }

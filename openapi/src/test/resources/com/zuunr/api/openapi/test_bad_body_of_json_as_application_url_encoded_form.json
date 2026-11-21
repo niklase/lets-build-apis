@@ -29,14 +29,15 @@
   },
   "then": {
     "ok": false,
-    "errors": {
-      "/request/body": {
+    "errors": [
+      {
+        "field": "/request/body",
         "rejectedValue": "{\"name\": \"Peter\"}",
-        "violations": {
-          "/properties/request/properties/body/pattern": "^([^&=]+=[^&]*)?(&[^&=]*=([^&]*))*$",
-          "/properties/request/properties/body/description": "Request body must be of media type: application/x-www-form-urlencoded"
-        }
+        "violations": [
+          { "keyword": "/properties/request/properties/body/pattern", "value": "^([^&=]+=[^&]*)?(&[^&=]*=([^&]*))*$" },
+          { "keyword": "/properties/request/properties/body/description", "value": "Request body must be of media type: application/x-www-form-urlencoded" }
+        ]
       }
-    }
+    ]
   }
 }

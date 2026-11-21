@@ -16,7 +16,7 @@ import java.net.URI;
 
 public class OAS3Deserializer {
 
-    private static final ApiErrorCreator API_ERROR_CREATOR = new ApiErrorCreator();
+    private static final ApiErrorCreator API_ERROR_CREATOR = ApiErrorCreator.ERROR_ARRAY_WITH_VIOLATIONS_ARRAY;
     private static final JsonObjectFactory JSON_OBJECT_FACTORY = new JsonObjectFactory();
     private static final JsonSchemaValidator VALIDATOR = new JsonSchemaValidator();
     private static final JsonArray ITEMS_TYPE = JsonArray.of(Keywords.ITEMS, Keywords.TYPE);
@@ -208,11 +208,10 @@ public class OAS3Deserializer {
             );
 
             if (!validationResult.get("valid").getBoolean()) {
-                throw new ApiErrorException(API_ERROR_CREATOR.createErrorsObject(
-                                validationResult,
-                                requestWithBody,
-                                finalRequestSchema.as(JsonSchema.class))
-                        .jsonValue());
+                throw new ApiErrorException(API_ERROR_CREATOR.createErrors(
+                        validationResult,
+                        requestWithBody,
+                        finalRequestSchema.as(JsonSchema.class)));
             }
         }
 
@@ -317,14 +316,23 @@ public class OAS3Deserializer {
                 schema,
                 OutputStructure.DETAILED);
 
-        JsonValue apiError = API_ERROR_CREATOR.createErrors(validationResult, instance, schema);
-        apiError = apiError
-                .put(JsonArray.of("/request/body", "violations", "/properties/request/properties/body/description"), "Body must be of media type: application/json")
-                .put(JsonArray.of("/request/body", "violations", "/properties/request/properties/body/format"), "json")
-                .remove(JsonArray.of("/request/body", "rejectedValue"))
-                .remove(JsonArray.of("/request/body", "violations", "/properties/request/properties/body"));
+        // Replace whatever violation the boolean "body: false" schema itself produced with a
+        // more specific one - "/request/body" is a schema violation about the wrong media
+        // type, not about its own value, so rejectedValue is dropped too.
+        JsonArray violations = JsonArray.of(
+                JsonObject.EMPTY.put("keyword", "/properties/request/properties/body/description").put("value", "Body must be of media type: application/json"),
+                JsonObject.EMPTY.put("keyword", "/properties/request/properties/body/format").put("value", "json"));
 
-        return new ApiErrorException(apiError);
+        JsonArrayBuilder errorsBuilder = JsonArray.EMPTY.builder();
+        for (JsonValue error : API_ERROR_CREATOR.createErrors(validationResult, instance, schema).getJsonArray()) {
+            JsonObject errorObject = error.getJsonObject();
+            if ("/request/body".equals(errorObject.get("field").getString())) {
+                errorObject = errorObject.remove("rejectedValue").put("violations", violations);
+            }
+            errorsBuilder.add(errorObject);
+        }
+
+        return new ApiErrorException(errorsBuilder.build().jsonValue());
     }
 
     private static void validateRequestModel(JsonObject requestModel, JsonValue finalRequestSchema) throws ApiErrorException {
@@ -335,11 +343,10 @@ public class OAS3Deserializer {
         );
 
         if (!validationResult.get("valid").getBoolean()) {
-            throw new ApiErrorException(API_ERROR_CREATOR.createErrorsObject(
-                            validationResult,
-                            requestModel.jsonValue(),
-                            finalRequestSchema.as(JsonSchema.class))
-                    .jsonValue());
+            throw new ApiErrorException(API_ERROR_CREATOR.createErrors(
+                    validationResult,
+                    requestModel.jsonValue(),
+                    finalRequestSchema.as(JsonSchema.class)));
         }
     }
 
@@ -422,7 +429,7 @@ public class OAS3Deserializer {
         );
 
         if (!validationResult.get("valid").getBoolean()) {
-            throw new ApiErrorException(API_ERROR_CREATOR.createErrorsObject(validationResult, stringModel.jsonValue(), parameterSchemaWhereItemsAreStrings.as(JsonSchema.class)).jsonValue());
+            throw new ApiErrorException(API_ERROR_CREATOR.createErrors(validationResult, stringModel.jsonValue(), parameterSchemaWhereItemsAreStrings.as(JsonSchema.class)));
         } else {
             try {
                 JsonObject convertedModelQuery = convertStringArrayToSchemaType("query", parameterSchema, stringModel);
@@ -431,10 +438,10 @@ public class OAS3Deserializer {
                         .put("pathParameters", JsonObject.EMPTY);
             } catch (JsonSchemaValidationException e) {
                 throw new ApiErrorException(
-                        API_ERROR_CREATOR.createErrorsObject(
+                        API_ERROR_CREATOR.createErrors(
                                 e.getValidationError(),
                                 stringModel.jsonValue(),
-                                e.getJsonSchema()).jsonValue());
+                                e.getJsonSchema()));
             }
         }
     }

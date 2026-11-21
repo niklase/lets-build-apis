@@ -1,9 +1,11 @@
 package com.zuunr.dcentb.rest.processor.accesscontrol;
 
 import com.zuunr.dcentb.rest.processor.Processor;
+import com.zuunr.dcentb.rest.util.ApiErrorResponses;
 import com.zuunr.json.JsonArray;
 import com.zuunr.json.JsonObject;
 import com.zuunr.json.JsonValue;
+import com.zuunr.json.schema.JsonSchema;
 
 public class UserInfoProvider extends Processor {
 
@@ -25,7 +27,8 @@ public class UserInfoProvider extends Processor {
         JsonObject authenticatedUser = requestContext.get("authenticatedUser", JsonObject.EMPTY).getJsonObject();
         JsonValue userId = requestContext.get("authenticatedUser", JsonObject.EMPTY).get("userId");
         if (userId == null) {
-            return JsonObject.EMPTY.put("response", JsonObject.EMPTY.put("status", 401));
+            JsonSchema schema = ApiErrorResponses.requiredField(JsonArray.of("authenticatedUser"), "userId", "Missing authenticated user id");
+            return requestContext.put(RESPONSE, ApiErrorResponses.respond(401, requestContext.jsonValue(), schema));
         }
 
         JsonObject userInfo = config.get("x-dcentb", JsonObject.EMPTY).get("users", JsonObject.EMPTY).get(userId.getString(), JsonObject.EMPTY).getJsonObject();

@@ -2,7 +2,11 @@ package com.zuunr.dcentb.http;
 
 import com.zuunr.dcentb.rest.Request;
 import com.zuunr.dcentb.rest.controller.Controller;
+import com.zuunr.dcentb.rest.util.ApiErrorResponses;
+import com.zuunr.json.JsonArray;
 import com.zuunr.json.JsonObject;
+import com.zuunr.json.JsonValue;
+import com.zuunr.json.schema.JsonSchema;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.annotation.Order;
@@ -63,10 +67,21 @@ public class HttpController {
         try {
             request = requestUtil.createRequest(httpRequest);
         } catch (RequestBodyTooLargeException tooLargeException) {
-            return ResponseEntity.status(413).body(JsonObject.EMPTY.put("error", tooLargeException.getMessage()).jsonValue().asJson());
+            return ResponseEntity.status(413).body(errorBody(tooLargeException.getMessage()).asJson());
         } catch (IOException ioException) {
-            return ResponseEntity.status(400).body(JsonObject.EMPTY.put("error", "Invalid request").jsonValue().asJson());
+            return ResponseEntity.status(400).body(errorBody("Invalid request").asJson());
         }
         return requestUtil.createJsonResponseEntity(restController.execute(request));
+    }
+
+    /**
+     * This runs before the Request/Response/Processor pipeline even starts (the body couldn't
+     * even be read), so there's no real request field to point at - a deliberate, synthetic
+     * violation instead, same mechanism as every other dcentb error body.
+     */
+    private static JsonValue errorBody(String description) {
+        JsonValue instance = JsonObject.EMPTY.put("body", true).jsonValue();
+        JsonSchema schema = ApiErrorResponses.constFail(JsonArray.EMPTY, "body", JsonValue.FALSE, description);
+        return ApiErrorResponses.respond(0, instance, schema).get("body");
     }
 }

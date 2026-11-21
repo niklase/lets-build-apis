@@ -1,6 +1,7 @@
 package com.zuunr.dcentb.rest.processor;
 
 import com.zuunr.dcentb.rest.processor.db.DatabaseToApiItemTranslator;
+import com.zuunr.dcentb.rest.util.ApiErrorResponses;
 import com.zuunr.json.JsonArray;
 import com.zuunr.json.JsonObject;
 import com.zuunr.json.JsonValue;
@@ -27,11 +28,10 @@ public class CurrentStateFromDatabaseApplier extends Processor {
                 .get(0, JsonValue.NULL);
 
         if (_404ForCurrentStateNull && currentState.isNull()) {
+            JsonValue instance = requestContect.put("currentState", currentState).jsonValue();
             return requestContect
-                    .put("response", JsonObject.EMPTY
-                            .put("status", 404)
-                            .put("body", JsonObject.EMPTY)
-                    );
+                    .put("response", ApiErrorResponses.respond(404, instance,
+                            ApiErrorResponses.typeFail(JsonArray.EMPTY, "currentState", "object", "Resource not found")));
         }
 
         return requestContect.put("currentState", currentState.isNull()

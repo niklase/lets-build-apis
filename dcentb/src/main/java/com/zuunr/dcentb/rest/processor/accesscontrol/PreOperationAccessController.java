@@ -69,7 +69,7 @@ public abstract class PreOperationAccessController extends Processor {
             permissions = permissions.add("AUTHENTICATED_DEFAULT");
         }
 
-        JsonObject candidateErrorResult = JsonObject.EMPTY.put("message", "Invalid request");
+        JsonObject candidateErrorResult = JsonObject.EMPTY;
 
 
         for (int i = 0; i < permissions.size(); i++) {
@@ -135,6 +135,8 @@ public abstract class PreOperationAccessController extends Processor {
         // TODO: Create "anyOf" where each item per permission.
         //       Make sure first validation only uses FLAG and then a full anyOf validation is done to give best feedback to user
         //throw new RuntimeException("Implement anyOf-schema based on all permissions of user");
+        String message = JsonValue.of(404).equals(errorstatus) ? "Not found" : "Invalid request";
+        candidateErrorResult = candidateErrorResult.put("message", message);
         requestContext = requestContext.put("response", JsonObject.EMPTY.put("status", errorstatus).put("body", candidateErrorResult));
         return requestContext;
     }

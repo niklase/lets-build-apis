@@ -6,10 +6,12 @@ import com.auth0.jwt.exceptions.JWTVerificationException;
 import com.auth0.jwt.interfaces.DecodedJWT;
 import com.zuunr.dcentb.rest.processor.Processor;
 import com.zuunr.dcentb.rest.processor.db.MongoJsonDBHandle;
+import com.zuunr.dcentb.rest.util.ApiErrorResponses;
 import com.zuunr.json.JsonArray;
 import com.zuunr.json.JsonObject;
 import com.zuunr.json.JsonValue;
 import com.zuunr.json.JsonValueFactory;
+import com.zuunr.json.schema.JsonSchema;
 import com.zuunr.mongodb.MongoJsonDB;
 
 import java.nio.charset.StandardCharsets;
@@ -58,12 +60,15 @@ public class SharedSecretJwtAuthenticator extends Processor {
         String token = BearerTokenExtractor.extract(request);
 
         if (token == null || token.isEmpty()) {
-            return requestContext.put(RESPONSE, JsonObject.EMPTY.put("status", 401).put("message", "Missing bearer token"));
+            return requestContext.put(RESPONSE, BearerTokenExtractor.missingBearerTokenResponse(requestContext));
         }
 
         String secret = readSecret();
         if (secret == null) {
-            return requestContext.put(RESPONSE, JsonObject.EMPTY.put("status", 401).put("message", "No JWT secret provisioned"));
+            // No real request field is at fault (it's a server-side provisioning gap), so this
+            // is a deliberate, synthetic violation rather than a validation of a real field.
+            JsonSchema schema = ApiErrorResponses.requiredField(JsonArray.EMPTY, "secret", "No JWT secret provisioned");
+            return requestContext.put(RESPONSE, ApiErrorResponses.respond(401, JsonObject.EMPTY.jsonValue(), schema));
         }
 
         try {
@@ -74,7 +79,7 @@ public class SharedSecretJwtAuthenticator extends Processor {
 
             return requestContext.put("authenticatedUser", authenticatedUser);
         } catch (JWTVerificationException e) {
-            return requestContext.put(RESPONSE, JsonObject.EMPTY.put("status", 401).put("message", "Invalid bearer token"));
+            return requestContext.put(RESPONSE, BearerTokenExtractor.invalidBearerTokenResponse(requestContext));
         }
     }
 
