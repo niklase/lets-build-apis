@@ -151,13 +151,13 @@ class EffectiveXUiTest {
     }
 
     @Test
-    @DisplayName("a request body schema (not a 2xx response) is left untouched")
-    void requestBodySchemaIsUntouched() {
+    @DisplayName("a request body schema is completed, same as a response schema")
+    void requestBodySchemaIsAlsoCompleted() {
         JsonValue doc = JsonValueFactory.create("""
                 {
                   "paths": {"/todos": {"post": {
                     "requestBody": {"content": {"application/json": {"schema": {
-                      "type": "object", "properties": {"title": {"type": "string"}}
+                      "type": "object", "properties": {"title": {"type": "string"}, "done": {"type": "boolean"}}
                     }}}},
                     "responses": {"201": {"content": {"application/json": {"schema": {
                       "type": "object", "properties": {"title": {"type": "string"}}
@@ -169,13 +169,40 @@ class EffectiveXUiTest {
 
         JsonValue effective = doc.as(EffectiveXUi.class).getJsonValue();
 
-        JsonValue requestBodyXUi = effective.get(JsonArray.of(
-                "paths", "/todos", "post", "requestBody", "content", "application/json", "schema", "x-ui"));
-        assertEquals(null, requestBodyXUi);
+        JsonArray requestBodyXUiProperties = effective.get(JsonArray.of(
+                "paths", "/todos", "post", "requestBody", "content", "application/json", "schema", "x-ui", "properties")).getJsonArray();
+        assertEquals(2, requestBodyXUiProperties.size());
+        assertEquals("done", requestBodyXUiProperties.get(0).get("name").getString());
+        assertEquals("title", requestBodyXUiProperties.get(1).get("name").getString());
 
         JsonArray responseXUiProperties = effective.get(JsonArray.of(
                 "paths", "/todos", "post", "responses", "201", "content", "application/json", "schema", "x-ui", "properties")).getJsonArray();
         assertEquals(1, responseXUiProperties.size());
+    }
+
+    @Test
+    @DisplayName("a schema reachable only from a request body (never any response) still gets completed")
+    void requestBodyOnlySchemaIsCompleted() {
+        JsonValue doc = JsonValueFactory.create("""
+                {
+                  "paths": {"/todos": {"post": {
+                    "requestBody": {"content": {"application/json": {"schema": {
+                      "$ref": "#/components/schemas/TodoInput"
+                    }}}},
+                    "responses": {}
+                  }}},
+                  "components": {"schemas": {"TodoInput": {
+                    "type": "object", "properties": {"title": {"type": "string"}}
+                  }}}
+                }
+                """);
+
+        JsonValue effective = doc.as(EffectiveXUi.class).getJsonValue();
+
+        JsonArray xUiProperties = effective.get(JsonArray.of(
+                "components", "schemas", "TodoInput", "x-ui", "properties")).getJsonArray();
+        assertEquals(1, xUiProperties.size());
+        assertEquals("title", xUiProperties.get(0).get("name").getString());
     }
 
     @Test

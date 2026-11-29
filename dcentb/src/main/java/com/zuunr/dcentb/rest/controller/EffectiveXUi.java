@@ -14,16 +14,23 @@ import java.util.Set;
 
 /**
  * Completes "x-ui.properties" (see html-ui-rendering-design.md section 3) on every
- * object-typed schema reachable from a 2xx response body, the same "resolve every default
- * explicitly, once, at startup" idiom as {@link EffectiveOpenApiDoc}: an author's own
- * x-ui.properties entries are left exactly as declared, then every remaining property of
- * that same schema is appended, sorted alphabetically by key, with no displayName (the
- * render-time renderer falls back to the raw key itself when displayName is absent).
+ * object-typed schema reachable from a 2xx response body *or* a request body, the same
+ * "resolve every default explicitly, once, at startup" idiom as {@link EffectiveOpenApiDoc}:
+ * an author's own x-ui.properties entries are left exactly as declared, then every
+ * remaining property of that same schema is appended, sorted alphabetically by key, with no
+ * displayName (the render-time renderer falls back to the raw key itself when displayName is
+ * absent).
  * <p>
- * Scope is deliberately narrow - only schemas reachable by walking "paths.*.*.responses.
- * &lt;2xx&gt;.content['application/json'].schema" (following "$ref" and recursing into nested
- * object properties and array "items"). Request bodies, non-2xx responses, and any
- * "components.schemas" entry nothing references are left completely untouched.
+ * Scope is schemas reachable by walking "paths.*.*.responses.&lt;2xx&gt;.content
+ * ['application/json'].schema" *and* "paths.*.*.requestBody.content['application/json'].
+ * schema" (following "$ref" and recursing into nested object properties and array "items").
+ * Request bodies were added for the create/edit forms (see html-ui-rendering-design.md's v2
+ * extension) - because specs commonly "$ref" the *same* component schema for both a
+ * resource's request body and its response (e.g. "Todo"), labels/order resolved from the
+ * response side are already shared for free; walking request bodies too just means a
+ * schema reachable *only* from a request body (never from any response) still gets
+ * completed. Non-2xx responses and any "components.schemas" entry nothing references are
+ * left completely untouched.
  * <p>
  * A schema reached via "$ref" is completed exactly once and the completed version is
  * written back into "components.schemas" under its own name - every usage site keeps
@@ -70,7 +77,16 @@ public final class EffectiveXUi {
                     JsonValue completedSchema = walker.complete(schema, new HashSet<>());
                     updatedResponses = updatedResponses.put(schemaPath, completedSchema);
                 }
-                updatedOperations = updatedOperations.put(JsonArray.of(method, "responses"), updatedResponses.jsonValue());
+                JsonObject updatedOperation = operation.put("responses", updatedResponses.jsonValue());
+
+                JsonArray requestBodySchemaPath = JsonArray.of("requestBody", "content", "application/json", "schema");
+                JsonValue requestBodySchema = operation.get(requestBodySchemaPath);
+                if (requestBodySchema != null) {
+                    JsonValue completedRequestBodySchema = walker.complete(requestBodySchema, new HashSet<>());
+                    updatedOperation = updatedOperation.put(requestBodySchemaPath, completedRequestBodySchema);
+                }
+
+                updatedOperations = updatedOperations.put(method, updatedOperation.jsonValue());
             }
             updatedPaths = updatedPaths.put(path, updatedOperations.jsonValue());
         }
