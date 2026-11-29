@@ -1,6 +1,7 @@
 package com.zuunr.dcentb.actuator;
 
 import com.zuunr.dcentb.Application;
+import com.zuunr.dcentb.spring.DcentbApplicationContextHolder;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -57,6 +58,10 @@ class DcentbActuatorIT {
         if (context != null) {
             context.close();
         }
+        // Must reset the static holder, or this closed ApplicationContext leaks into every
+        // other test in this JVM run that resolves a decorator via DecoratorResolver - see
+        // ItemDecoratorProcessorSpringIntegrationTest's teardown for the same workaround.
+        new DcentbApplicationContextHolder().setApplicationContext(null);
     }
 
     private static HttpResponse<String> get(String path) throws Exception {

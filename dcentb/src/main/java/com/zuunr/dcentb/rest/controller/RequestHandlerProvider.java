@@ -1,5 +1,6 @@
 package com.zuunr.dcentb.rest.controller;
 
+import com.zuunr.api.openapi.OpenApiDocumentValidator;
 import com.zuunr.dcentb.rest.Request;
 import com.zuunr.dcentb.rest.processor.Processor;
 import com.zuunr.dcentb.rest.processor.accesscontrol.ApiKeyProvisioner;
@@ -60,6 +61,7 @@ public class RequestHandlerProvider {
     }
 
     public RequestHandlerProvider(JsonObject openApiDocument, JsonObject mongoDbConfig, JsonObject auth0Config) {
+        OpenApiDocumentValidator.validate(openApiDocument.jsonValue());
         XDcentbDocumentValidator.validate(openApiDocument);
         JsonObject configuredDocument = applyExternalMongoConfig(openApiDocument, mongoDbConfig);
         configuredDocument = applyExternalAuth0Config(configuredDocument, auth0Config);

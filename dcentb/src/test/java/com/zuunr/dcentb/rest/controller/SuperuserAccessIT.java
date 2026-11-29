@@ -42,6 +42,7 @@ class SuperuserAccessIT {
         JsonObject config = JsonValueFactory.create("""
                 {
                   "openapi": "3.1.0",
+                  "info": { "title": "SuperuserAccessIT fixture", "version": "1.0.0" },
                   "components": {
                     "securitySchemes": {
                       "ApiKeyAuth": { "type": "apiKey", "in": "header", "name": "api-key" }

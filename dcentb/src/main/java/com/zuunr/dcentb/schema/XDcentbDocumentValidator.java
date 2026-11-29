@@ -1,6 +1,6 @@
 package com.zuunr.dcentb.schema;
 
-import com.zuunr.json.JsonArray;
+import com.zuunr.api.openapi.JsonSchemaErrorFormatter;
 import com.zuunr.json.JsonObject;
 import com.zuunr.json.JsonValue;
 import com.zuunr.json.JsonValueFactory;
@@ -45,43 +45,8 @@ public final class XDcentbDocumentValidator {
             return;
         }
         JsonValue errors = ApiErrorCreator.ERROR_ARRAY_WITH_VIOLATIONS_ARRAY.createErrors(result, xDcentb, SCHEMA.as(JsonSchema.class));
-        throw new IllegalStateException("Invalid \"x-dcentb\" configuration - " + errors.getJsonArray().size() + " problem(s):\n" + format(errors));
-    }
-
-    private static String format(JsonValue errors) {
-        StringBuilder message = new StringBuilder();
-        for (JsonValue errorValue : errors.getJsonArray()) {
-            JsonObject error = errorValue.getJsonObject();
-            message.append("  at x-dcentb").append(error.get("field").getString()).append('\n');
-            JsonArray violations = error.get("violations", JsonValue.NULL).getJsonArray();
-            boolean anyReadable = appendReadableViolations(message, violations);
-            if (!anyReadable) {
-                // No schema "description" and no synthesized message (e.g. a plain "type"
-                // mismatch) - fall back to naming the raw keyword that rejected the value.
-                appendRawViolations(message, violations);
-            }
-        }
-        return message.toString();
-    }
-
-    private static boolean appendReadableViolations(StringBuilder message, JsonArray violations) {
-        boolean any = false;
-        for (JsonValue violationValue : violations) {
-            JsonValue value = violationValue.getJsonObject().get("value");
-            if (value.isString()) {
-                message.append("    ").append(value.getString()).append('\n');
-                any = true;
-            }
-        }
-        return any;
-    }
-
-    private static void appendRawViolations(StringBuilder message, JsonArray violations) {
-        for (JsonValue violationValue : violations) {
-            JsonObject violation = violationValue.getJsonObject();
-            message.append("    keyword ").append(violation.get("keyword").getString())
-                    .append(" = ").append(violation.get("value").toString()).append('\n');
-        }
+        throw new IllegalStateException("Invalid \"x-dcentb\" configuration - " + errors.getJsonArray().size() + " problem(s):\n"
+                + JsonSchemaErrorFormatter.format(errors, "x-dcentb"));
     }
 
     private static JsonValue loadSchema() {
