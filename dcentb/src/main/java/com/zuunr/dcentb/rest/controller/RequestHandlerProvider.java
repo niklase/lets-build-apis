@@ -7,6 +7,7 @@ import com.zuunr.dcentb.rest.processor.accesscontrol.Auth0UserProvisioner;
 import com.zuunr.dcentb.rest.processor.accesscontrol.JwtSecretProvisioner;
 import com.zuunr.dcentb.rest.requesthandler.basic.MethodNotAllowedRequestHandler;
 import com.zuunr.dcentb.rest.requesthandler.basic.NotFoundRequestHandler;
+import com.zuunr.dcentb.schema.XDcentbDocumentValidator;
 import com.zuunr.json.JsonArray;
 import com.zuunr.json.JsonObject;
 import com.zuunr.json.JsonValue;
@@ -59,6 +60,7 @@ public class RequestHandlerProvider {
     }
 
     public RequestHandlerProvider(JsonObject openApiDocument, JsonObject mongoDbConfig, JsonObject auth0Config) {
+        XDcentbDocumentValidator.validate(openApiDocument);
         JsonObject configuredDocument = applyExternalMongoConfig(openApiDocument, mongoDbConfig);
         configuredDocument = applyExternalAuth0Config(configuredDocument, auth0Config);
         JsonObject effectiveDocument = configuredDocument.as(EffectiveOpenApiDoc.class).getJsonValue().getJsonObject();

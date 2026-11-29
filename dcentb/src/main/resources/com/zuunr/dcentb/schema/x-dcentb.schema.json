@@ -1,0 +1,210 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zuunr.com/dcentb/x-dcentb.schema.json",
+  "description": "Shape of the document-level 'x-dcentb' OpenAPI extension that dcentb reads. Validated against exactly what the author wrote, before any framework-applied defaults (dbCollection, collectionSchemas, mongodb.connection, auth0 secrets, ...) are merged in - so none of those derived/injected keys appear here as authorable input.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "mongodb": {
+      "description": "Deployment-wide MongoDB defaults. 'connection' is normally supplied via the dcentb.mongodb.connection Spring property instead of being checked in here.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "connection": { "type": "string" },
+        "db": { "type": "string" }
+      }
+    },
+    "accessControl": {
+      "description": "Document-wide access-control defaults. Per-operation security scheme selection lives at paths.<p>.<op>.x-dcentb.accessControl.securitySchemes, not here. Per-scheme extras (apiKeyCollection, jwtSecretCollection, audience, userProvisioning) live under components.securitySchemes.<name>.x-dcentb instead of here.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "apiKeyCollection": {
+          "description": "MongoDB collection ApiKeyAuthenticator looks up incoming 'api-key' header values in, by '_id'. Defaults to 'api-keys'. Keys are provisioned via 'apiKeyGeneration', never declared directly here.",
+          "type": "string"
+        },
+        "jwtSecretCollection": {
+          "description": "MongoDB collection SharedSecretJwtAuthenticator/JwtSecretProvisioner store the shared JWT-signing secret in. Defaults to the authenticator's own default collection.",
+          "type": "string"
+        }
+      }
+    },
+    "collections": {
+      "description": "One entry per logical collection some 'paths' entry resolves to (see EffectiveOpenApiDoc). Every collection a path belongs to must appear here.",
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/collection" }
+    },
+    "apiKeyGeneration": {
+      "description": "Demo/dev-only: provisions one API key per entry at startup (ApiKeyProvisioner), printed to stdout. The actual key value is a freshly generated UUID, not the 'userId' - this does not declare usable keys, only who should be granted one.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/generatedPrincipal" }
+    },
+    "auth0UserGeneration": {
+      "description": "Demo/dev-only: upserts one 'auth0-users' document per entry at startup (Auth0UserProvisioner), keyed by 'email' - grants an Auth0-authenticated identity its permissions.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/auth0UserGenerationEntry" }
+    },
+    "jwtGeneration": {
+      "description": "Demo/dev-only: signs and prints one self-issued JWT per entry at startup (JwtSecretProvisioner), for exercising SharedSecretJwtAuthenticator without a real OIDC provider. Every property of an entry becomes a JWT claim verbatim.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/generatedPrincipal" }
+    },
+    "asyncProcessing": {
+      "description": "Opt-in: presence of this key turns on change-stream based async task processing (leader election, topic routing). Absent means fully disabled for this deployment.",
+      "$ref": "#/$defs/asyncProcessing"
+    },
+    "topics": {
+      "description": "Only meaningful together with 'asyncProcessing'. One entry per MongoDB change-stream topic.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/topic" }
+    },
+    "decoratorBasePackage": {
+      "description": "Java package ItemDecorator/TaskProcessor classes are resolved under by convention, e.g. '<decoratorBasePackage>.collections.<name>.ItemDecorator'.",
+      "type": "string"
+    }
+  },
+  "$defs": {
+    "anySchema": {
+      "description": "An arbitrary JSON Schema fragment (or the 'true'/'{}' opt-out sentinel) - validated only as being schema-shaped, not recursively validated keyword-by-keyword. A schema that is syntactically valid but semantically a no-op (e.g. a bare property name outside 'properties') is NOT caught by this - that is a separate, harder linting problem.",
+      "type": ["object", "boolean"]
+    },
+    "collection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dbSchema"],
+      "properties": {
+        "dbSchema": {
+          "description": "Required. A real schema object, a '{\"$ref\": \"#/components/schemas/...\"}', or the opt-out sentinel 'true'/'{}' for an intentionally untyped collection.",
+          "$ref": "#/$defs/anySchema"
+        },
+        "dbCollection": {
+          "description": "The physical MongoDB collection name, if different from this logical collection's own key. Defaults to the key itself.",
+          "type": "string"
+        },
+        "permissions": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/permissionSet" }
+        },
+        "stateTransitionSchema": {
+          "description": "Validated against {currentState, newState} on write. Collection-level default - an operation may override via its own x-dcentb.stateTransitionSchema.",
+          "$ref": "#/$defs/anySchema"
+        },
+        "ui": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "displayName": {
+              "description": "Locale-keyed label shown on the built-in '/ui' dashboard, e.g. {\"en_US\": \"Todos\"}. Falls back to the raw collection name when absent.",
+              "type": "object"
+            }
+          }
+        }
+      }
+    },
+    "permissionSet": {
+      "description": "One role's access to a collection. Each present key is a JSON Schema fragment the request/current state must satisfy. A role with no entry here has no access to this collection at all.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "readItem": { "$ref": "#/$defs/anySchema" },
+        "writeItem": { "$ref": "#/$defs/anySchema" },
+        "readCollection": { "$ref": "#/$defs/anySchema" }
+      }
+    },
+    "generatedPrincipal": {
+      "description": "A demo/dev credential-generation entry (apiKeyGeneration/jwtGeneration). Every property is stored or signed verbatim, so arbitrary extra claims are allowed - only 'userId' is required.",
+      "type": "object",
+      "required": ["userId"],
+      "properties": {
+        "userId": { "type": "string" },
+        "permissions": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "auth0UserGenerationEntry": {
+      "description": "Upserted by 'email', so every property (including 'email' itself) is stored verbatim on the 'auth0-users' document.",
+      "type": "object",
+      "required": ["email"],
+      "properties": {
+        "email": { "type": "string" },
+        "permissions": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "asyncProcessing": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "streamId": { "type": "string" },
+        "leaderElection": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "collection": { "type": "string" },
+            "leaseDurationSeconds": { "type": "integer" },
+            "heartbeatIntervalSeconds": { "type": "integer" }
+          }
+        },
+        "checkpoint": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "collection": { "type": "string" } }
+        },
+        "messageLog": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "collection": { "type": "string" } }
+        },
+        "errorQueue": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "collection": { "type": "string" },
+            "pollIntervalSeconds": { "type": "integer" },
+            "baseBackoffSeconds": { "type": "integer" },
+            "maxBackoffSeconds": { "type": "integer" }
+          }
+        },
+        "deadLetterQueue": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "collection": { "type": "string" },
+            "maxErrorQueueRequeues": { "type": "integer" }
+          }
+        }
+      }
+    },
+    "topic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "sourceCollection", "subscribers"],
+      "properties": {
+        "name": { "type": "string" },
+        "sourceCollection": {
+          "description": "Logical collection name (a key under x-dcentb.collections) this topic's change stream watches.",
+          "type": "string"
+        },
+        "subscribers": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/subscriber" }
+        }
+      }
+    },
+    "subscriber": {
+      "type": "object",
+      "required": ["name", "taskProcessorClass"],
+      "properties": {
+        "name": { "type": "string" },
+        "taskProcessorClass": {
+          "description": "Fully-qualified Java class name of a TaskProcessor implementation, resolved via TaskProcessorResolver.",
+          "type": "string"
+        }
+      }
+    }
+  }
+}

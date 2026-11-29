@@ -64,12 +64,9 @@ java -jar target/dcentb-todo-demo-1.0-SNAPSHOT.jar
 
 Open the Swagger UI at **http://localhost:8080/swagger**.
 
-Click **Authorize** and enter one of the pre-configured API keys:
-
-| API key | User |
-|---|---|
-| `demo-secret_alice_user` | alice |
-| `demo-secret_bob_user` | bob |
+On startup, dcentb generates one API key per `x-dcentb.apiKeyGeneration` entry and prints it to
+the console, e.g. `[dcentb] api-key generated  userId=alice  key=...`. Click **Authorize** in
+Swagger UI and paste the printed key for `alice` or `bob`.
 
 Then try `POST /todos` with:
 ```json
@@ -104,34 +101,31 @@ dcentb.mongodb.db=todo-demo
   "mongodb": {
     "db": "todo-demo"
   },
-  "accessControl": {
-    "apiKeys": {
-      "demo-secret_alice_user": {},
-      "demo-secret_bob_user": {}
-    }
-  }
+  "apiKeyGeneration": [
+    {"userId": "alice", "permissions": ["user"]},
+    {"userId": "bob", "permissions": ["user"]}
+  ]
 }
 ```
 
-API keys follow the format `<secret>_<userId>_<role1>-<role2>`. dcentb parses the key on every request and makes `userId` and `permissions` available to the access control layer.
+Each `apiKeyGeneration` entry gets a freshly generated API key at startup (printed to the console - see "Try the API" above). The key itself is an opaque, randomly generated value looked up in MongoDB; it does not encode the `userId` or `permissions`, which are stored alongside it instead.
 
 #### 3. Per-operation access control — `x-dcentb` on each path/method
 
 ```json
 "x-dcentb": {
   "accessControl": {
-    "permissionSchemas": [
-      {
-        "permission": "user",
+    "permissionSchemas": {
+      "user": {
         "requestSchema": {},
         "responseSchema": true
       }
-    ]
+    }
   }
 }
 ```
 
-`permissionSchemas` is a list: dcentb checks whether the authenticated user's permissions match any entry. `requestSchema` is a JSON Schema that must validate against the incoming request context — `{}` means "allow any request". `responseSchema` controls which fields the user may see in the response — `true` means "return everything".
+`permissionSchemas` is an object keyed by permission name: dcentb checks whether the authenticated user's permissions match any key. `requestSchema` is a JSON Schema that must validate against the incoming request context — `{}` means "allow any request". `responseSchema` controls which fields the user may see in the response — `true` means "return everything".
 
 #### 4. Collection name is derived from the path
 
@@ -159,11 +153,7 @@ Every item written via `POST` gets `meta.id` (UUID), `meta.href`, `meta.createdA
 
 ## What can be cumbersome
 
-**The API key format is non-standard and must be memorised.** The convention `<secret>_<userId>_<role1>-<role2>` is specific to dcentb. There is no validation feedback if you get the format wrong — the key simply fails authentication.
-
 **`permissionSchemas` is verbose even for the simplest case.** Allowing all authenticated users requires four lines of JSON (`permission`, `requestSchema`, `responseSchema`, and the wrapping object). The `AUTHENTICATED_DEFAULT` permission shortcut helps but is not obvious from the spec alone.
-
-**No schema validation of `x-dcentb` blocks.** If you mistype `permissionSchemas` as `permissionSchema`, dcentb silently denies all requests with 403. An IDE plugin or JSON Schema for `x-dcentb` does not yet exist.
 
 **Restart required on spec changes.** The OpenAPI file is read once at startup. Changing access control rules or adding an endpoint requires restarting the application.
 

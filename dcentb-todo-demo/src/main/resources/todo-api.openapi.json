@@ -3,12 +3,16 @@
     "mongodb": {
       "db": "todo-demo"
     },
-    "accessControl": {
-      "apiKeys": {
-        "demo-secret_alice_user": {},
-        "demo-secret_bob_user": {}
+    "apiKeyGeneration": [
+      {
+        "userId": "alice",
+        "permissions": ["user"]
+      },
+      {
+        "userId": "bob",
+        "permissions": ["user"]
       }
-    },
+    ],
     "collections": {
       "todos": {
         "dbSchema": {

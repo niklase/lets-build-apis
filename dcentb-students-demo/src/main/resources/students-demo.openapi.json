@@ -2474,9 +2474,11 @@
               ]
             },
             "writeItem": {
-              "teacherId": {
-                "const": {
-                  "$data": "#/authenticatedUser/userId"
+              "properties": {
+                "teacherId": {
+                  "const": {
+                    "$data": "#/authenticatedUser/userId"
+                  }
                 }
               }
             }
