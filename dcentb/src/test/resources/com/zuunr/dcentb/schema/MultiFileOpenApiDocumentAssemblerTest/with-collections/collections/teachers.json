@@ -1,0 +1,4 @@
+{
+  "paths": { "/teachers": { "get": {} } },
+  "collection": { "dbSchema": true, "permissions": { "admin": {} } }
+}

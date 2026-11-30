@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zuunr.com/dcentb/collection-file.schema.json",
+  "description": "Shape of one per-collection file under a dcentb spec's 'collections/' directory (see MultiFileOpenApiDocumentAssembler): that collection's own 'paths' entries, plus the same block x-dcentb.schema.json's '$defs.collection' describes for an inline collection - duplicated here on purpose, not referenced across files, since cross-document $ref/$dynamicRef resolution isn't something we've verified this validator library supports reliably (see x-dcentb.schema.json's own Schema-Object-validation caveat for the same kind of caution). Keep the 'collection' shape below in sync with x-dcentb.schema.json's '$defs.collection'/'permissionSet'/'anySchema' if either changes.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["paths", "collection"],
+  "properties": {
+    "paths": {
+      "description": "This collection's own OpenAPI path items, merged verbatim into the root document's 'paths' by MultiFileOpenApiDocumentAssembler. Validated structurally (as real OpenAPI path items) only after merging - see OpenApiDocumentValidator.",
+      "type": "object"
+    },
+    "collection": {
+      "description": "Same shape as an entry under x-dcentb.schema.json's 'x-dcentb.collections.<name>' - merged there under this file's own name (the filename, minus '.json') by MultiFileOpenApiDocumentAssembler.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dbSchema"],
+      "properties": {
+        "dbSchema": { "$ref": "#/$defs/anySchema" },
+        "dbCollection": { "type": "string" },
+        "permissions": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/permissionSet" }
+        },
+        "stateTransitionSchema": { "$ref": "#/$defs/anySchema" },
+        "ui": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "displayName": { "type": "object" }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "anySchema": {
+      "type": ["object", "boolean"]
+    },
+    "permissionSet": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "readItem": { "$ref": "#/$defs/anySchema" },
+        "writeItem": { "$ref": "#/$defs/anySchema" },
+        "readCollection": { "$ref": "#/$defs/anySchema" }
+      }
+    }
+  }
+}

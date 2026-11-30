@@ -1,10 +1,10 @@
 package com.zuunr.dcentb.http;
 
 import com.zuunr.dcentb.rest.processor.Processor;
+import com.zuunr.dcentb.schema.MultiFileOpenApiDocumentAssembler;
 import com.zuunr.json.JsonArray;
 import com.zuunr.json.JsonObject;
 import com.zuunr.json.JsonValue;
-import com.zuunr.json.JsonValueFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.http.MediaType;
@@ -60,9 +60,7 @@ public class SwaggerController {
 
     @GetMapping(value = "/swagger/openapi.json", produces = MediaType.APPLICATION_JSON_VALUE)
     public String openapiSpec() throws IOException {
-        JsonObject spec = JsonValueFactory.create(
-                new String(openapiResource.getInputStream().readAllBytes())
-        ).getJsonObject();
+        JsonObject spec = MultiFileOpenApiDocumentAssembler.assemble(openapiResource);
 
         if (spec.get("info") == null) {
             spec = spec.put("info", com.zuunr.json.JsonObject.EMPTY

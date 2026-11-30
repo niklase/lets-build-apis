@@ -27,6 +27,18 @@ never touching MongoDB directly.
 
 ---
 
+## Spec layout
+
+`students-demo.openapi.json` carries everything shared across collections (components, security
+schemes, async/topics config, api-key/jwt generation). Each collection's own `paths` and
+`x-dcentb.collections.<name>` block live in their own file instead, named after the collection:
+`src/main/resources/collections/students.json` and `collections/teachers.json`. dcentb merges
+these in automatically at startup (see `MultiFileOpenApiDocumentAssembler` in the `dcentb` module) -
+there is nothing to configure to opt in. Run `ValidateDcentbSpecCli` against one collection file
+directly for the fastest feedback loop when editing just that collection.
+
+---
+
 ## Prerequisites
 
 - Java 17+

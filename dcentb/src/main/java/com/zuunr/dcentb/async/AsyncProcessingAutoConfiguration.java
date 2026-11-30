@@ -10,9 +10,9 @@ import com.zuunr.dcentb.async.leaderelection.LeaderElector;
 import com.zuunr.dcentb.async.taskprocessing.ErrorQueueProcessor;
 import com.zuunr.dcentb.async.taskprocessing.ErrorQueueStore;
 import com.zuunr.dcentb.async.taskprocessing.TopicRouter;
+import com.zuunr.dcentb.schema.MultiFileOpenApiDocumentAssembler;
 import com.zuunr.json.JsonObject;
 import com.zuunr.json.JsonValue;
-import com.zuunr.json.JsonValueFactory;
 import com.zuunr.mongodb.MongoJsonDB;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -55,7 +55,7 @@ public class AsyncProcessingAutoConfiguration {
             @Value("${dcentb.mongodb.connection:" + DEFAULT_MONGODB_CONNECTION + "}") String mongodbConnectionString,
             @Value("${dcentb.mongodb.db:}") String configuredDatabaseName
     ) throws IOException {
-        JsonObject openApiDocument = JsonValueFactory.create(new String(openapiResource.getInputStream().readAllBytes())).getJsonObject();
+        JsonObject openApiDocument = MultiFileOpenApiDocumentAssembler.assemble(openapiResource);
 
         Optional<AsyncProcessingSettings> settingsOptional = AsyncProcessingSettings.parse(openApiDocument);
         if (settingsOptional.isEmpty()) {

@@ -123,6 +123,13 @@ That is all. dcentb now handles `POST`, `GET`, `PATCH`, and `DELETE` for any pat
 
 The Swagger UI is available at `http://localhost:8080/swagger`.
 
+**Many collections?** Split a collection's own `paths` and `x-dcentb.collections.<name>` block out
+into `src/main/resources/collections/<name>.json`, leaving the root spec file with everything
+shared (components, security schemes, async config, ...). dcentb merges every file it finds there
+automatically - nothing to opt in. See `dcentb-students-demo`'s README for a worked example. Run
+`com.zuunr.dcentb.schema.ValidateDcentbSpecCli <path>` against the root spec or a single
+collection file for fast, Spring-free feedback while editing.
+
 ---
 
 # Standalone Quickstart

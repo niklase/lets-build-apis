@@ -1,0 +1,4 @@
+{
+  "paths": { "/todos": { "get": {} } },
+  "collection": { "dbSchema": true }
+}

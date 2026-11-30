@@ -8,11 +8,11 @@ import com.zuunr.dcentb.rest.processor.accesscontrol.Auth0UserProvisioner;
 import com.zuunr.dcentb.rest.processor.accesscontrol.JwtSecretProvisioner;
 import com.zuunr.dcentb.rest.requesthandler.basic.MethodNotAllowedRequestHandler;
 import com.zuunr.dcentb.rest.requesthandler.basic.NotFoundRequestHandler;
+import com.zuunr.dcentb.schema.MultiFileOpenApiDocumentAssembler;
 import com.zuunr.dcentb.schema.XDcentbDocumentValidator;
 import com.zuunr.json.JsonArray;
 import com.zuunr.json.JsonObject;
 import com.zuunr.json.JsonValue;
-import com.zuunr.json.JsonValueFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
@@ -40,7 +40,7 @@ public class RequestHandlerProvider {
 
     ) throws IOException {
         this(
-                JsonValueFactory.create(new String(resource.getInputStream().readAllBytes())).getJsonObject(),
+                MultiFileOpenApiDocumentAssembler.assemble(resource),
                 JsonObject.EMPTY
                         .put("connection", mongodbConnectionString)
                         .put("db", databaseName),

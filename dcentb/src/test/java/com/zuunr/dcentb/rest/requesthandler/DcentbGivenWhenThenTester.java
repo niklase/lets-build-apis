@@ -2,15 +2,15 @@ package com.zuunr.dcentb.rest.requesthandler;
 
 import com.zuunr.dcentb.rest.processor.Processor;
 import com.zuunr.dcentb.rest.processor.accesscontrol.JwtSecretProvisioner;
+import com.zuunr.dcentb.schema.MultiFileOpenApiDocumentAssembler;
 import com.zuunr.json.JsonArray;
 import com.zuunr.json.JsonObject;
 import com.zuunr.json.JsonValue;
-import com.zuunr.json.JsonValueFactory;
 import com.zuunr.jsontester.GivenWhenThenTesterBase;
 import com.zuunr.mongodb.MongoJsonDB;
+import org.springframework.core.io.ClassPathResource;
 
 import java.io.IOException;
-import java.io.InputStream;
 
 /**
  * Base class for dcentb request-handler integration tests.
@@ -82,11 +82,12 @@ public abstract class DcentbGivenWhenThenTester extends GivenWhenThenTesterBase 
         if (resourceName == null) {
             return configValue.getJsonObject();
         }
-        try (InputStream is = getClass().getClassLoader().getResourceAsStream(resourceName)) {
-            if (is == null) {
-                throw new RuntimeException("Config resource not found on classpath: " + resourceName);
-            }
-            return JsonValueFactory.create(new String(is.readAllBytes())).getJsonObject();
+        ClassPathResource resource = new ClassPathResource(resourceName);
+        if (!resource.exists()) {
+            throw new RuntimeException("Config resource not found on classpath: " + resourceName);
+        }
+        try {
+            return MultiFileOpenApiDocumentAssembler.assemble(resource);
         } catch (IOException e) {
             throw new RuntimeException("Failed to load config resource: " + resourceName, e);
         }

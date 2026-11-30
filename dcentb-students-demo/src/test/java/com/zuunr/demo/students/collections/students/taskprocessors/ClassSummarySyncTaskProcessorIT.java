@@ -6,14 +6,13 @@ import com.zuunr.dcentb.rest.Response;
 import com.zuunr.dcentb.rest.controller.Controller;
 import com.zuunr.dcentb.rest.controller.RequestHandlerProvider;
 import com.zuunr.dcentb.rest.controller.SystemApiClient;
+import com.zuunr.dcentb.schema.MultiFileOpenApiDocumentAssembler;
 import com.zuunr.json.JsonArray;
 import com.zuunr.json.JsonObject;
-import com.zuunr.json.JsonValueFactory;
 import com.zuunr.mongodb.MongoJsonDB;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-
-import java.io.InputStream;
+import org.springframework.core.io.ClassPathResource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -41,10 +40,8 @@ class ClassSummarySyncTaskProcessorIT {
         mongoJsonDB.runCommand(JsonObject.EMPTY.put("drop", JsonObject.EMPTY.put("collection", "students")));
         mongoJsonDB.runCommand(JsonObject.EMPTY.put("drop", JsonObject.EMPTY.put("collection", "teachers")));
 
-        try (InputStream is = getClass().getClassLoader().getResourceAsStream("students-demo.openapi.json")) {
-            JsonObject config = JsonValueFactory.create(new String(is.readAllBytes())).getJsonObject();
-            requestHandlerProvider = new RequestHandlerProvider(config, JsonObject.EMPTY.put("connection", CONNECTION).put("db", DB));
-        }
+        JsonObject config = MultiFileOpenApiDocumentAssembler.assemble(new ClassPathResource("students-demo.openapi.json"));
+        requestHandlerProvider = new RequestHandlerProvider(config, JsonObject.EMPTY.put("connection", CONNECTION).put("db", DB));
 
         Controller controller = new Controller(requestHandlerProvider);
         SystemApiClient systemApiClient = new SystemApiClient(controller);

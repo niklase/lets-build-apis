@@ -1,0 +1,6 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "Collision collection", "version": "1.0.0" },
+  "paths": {},
+  "x-dcentb": { "collections": { "todos": { "dbSchema": true } } }
+}
