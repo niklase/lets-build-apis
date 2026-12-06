@@ -27,6 +27,39 @@ jobs:
           gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
           gpg-passphrase: GPG_PASSPHRASE
 
+      # mongodb's and dcentb's *IT.java tests run on "mvn verify", which "mvn deploy" below
+      # also triggers (verify precedes deploy in the lifecycle) - see parent/pom.xml's
+      # maven-failsafe-plugin binding. They need a real MongoDB running as a single-node
+      # replica set (change streams require it, per public/dcentb/README.md), which
+      # GitHub's "services:" containers can't set up on their own (no post-start command
+      # support), so it's started by hand here, mirroring that README's own instructions.
+      - name: Start MongoDB as a single-node replica set
+        run: |
+          openssl rand -base64 756 > /tmp/mongo-keyfile
+          chmod 600 /tmp/mongo-keyfile
+          docker run --name mongodb -d \
+            -p 27017:27017 \
+            -e MONGO_INITDB_ROOT_USERNAME=admin \
+            -e MONGO_INITDB_ROOT_PASSWORD=adminpassword \
+            -v /tmp/mongo-keyfile:/data/keyfile/mongo-keyfile \
+            mongodb/mongodb-community-server:latest \
+            --replSet rs0 --keyFile /data/keyfile/mongo-keyfile
+
+          for i in $(seq 1 30); do
+            docker exec mongodb mongosh --quiet -u admin -p adminpassword --authenticationDatabase admin \
+              --eval 'db.adminCommand("ping").ok' 2>/dev/null | grep -q 1 && break
+            sleep 2
+          done
+
+          docker exec mongodb mongosh --quiet -u admin -p adminpassword --authenticationDatabase admin \
+            --eval 'rs.initiate({_id: "rs0", members: [{_id: 0, host: "localhost:27017"}]})'
+
+          for i in $(seq 1 30); do
+            docker exec mongodb mongosh --quiet -u admin -p adminpassword --authenticationDatabase admin \
+              --eval 'rs.status().ok' 2>/dev/null | grep -q 1 && break
+            sleep 2
+          done
+
       - name: Set release version from the pushed tag
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
