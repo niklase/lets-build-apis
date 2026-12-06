@@ -1,5 +1,11 @@
+<!-- child.project.url.inherit.append.path="false" below stops Maven appending each module's
+     artifactId as a path segment when inheriting <url> (e.g. ".../lets-build-apis/dcentb") -
+     wrong here, since modules are plain top-level directories in lets-build-apis, not separate
+     URL paths. This (and the matching child.scm.*.inherit.append.path attributes on <scm>
+     below) are XML attributes on the element itself, not child elements or properties. -->
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd"
+         child.project.url.inherit.append.path="false">
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
@@ -12,12 +18,39 @@
     <packaging>pom</packaging>
     <version>1.0-SNAPSHOT</version>
     <name>databiit-parent</name>
-    <url>http://maven.apache.org</url>
+    <description>Parent POM for Zuunr's public Java libraries</description>
+    <url>https://github.com/niklase/lets-build-apis</url>
+    <organization>
+        <name>Zuunr AB</name>
+        <url>https://www.zuunr.com</url>
+    </organization>
+    <licenses>
+        <license>
+            <name>Apache License, Version 2.0</name>
+            <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+            <distribution>repo</distribution>
+        </license>
+    </licenses>
+    <developers>
+        <developer>
+            <name>Niklas Eldberger</name>
+            <email>niklas.eldberger@zuunr.com</email>
+        </developer>
+    </developers>
+    <scm child.scm.connection.inherit.append.path="false"
+         child.scm.developerConnection.inherit.append.path="false"
+         child.scm.url.inherit.append.path="false">
+        <connection>scm:git:git://github.com/niklase/lets-build-apis.git</connection>
+        <developerConnection>scm:git:ssh://git@github.com/niklase/lets-build-apis.git</developerConnection>
+        <url>https://github.com/niklase/lets-build-apis</url>
+    </scm>
     <properties>
         <java.version>25</java.version>
         <spring.boot>4.1.0</spring.boot>
         <databiit>0.1.0-SNAPSHOT</databiit>
         <freemarker.version>2.3.34</freemarker.version>
+        <maven-gpg-plugin.version>3.2.7</maven-gpg-plugin.version>
+        <central-publishing-maven-plugin.version>0.12.0</central-publishing-maven-plugin.version>
     </properties>
     <dependencyManagement>
         <dependencies>
@@ -141,6 +174,68 @@
             </plugin>
         </plugins>
     </build>
+
+    <!-- Activated only by the GitHub Actions release workflow (publish.yml) when deploying
+         to Maven Central - signs every attached artifact and publishes the sources/javadoc
+         jars that Central requires, which day-to-day builds don't need to pay for. -->
+    <profiles>
+        <profile>
+            <id>central-release</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-source-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>attach-sources</id>
+                                <goals>
+                                    <goal>jar-no-fork</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-javadoc-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>attach-javadocs</id>
+                                <goals>
+                                    <goal>jar</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-gpg-plugin</artifactId>
+                        <version>${maven-gpg-plugin.version}</version>
+                        <executions>
+                            <execution>
+                                <id>sign-artifacts</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>sign</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.sonatype.central</groupId>
+                        <artifactId>central-publishing-maven-plugin</artifactId>
+                        <version>${central-publishing-maven-plugin.version}</version>
+                        <extensions>true</extensions>
+                        <configuration>
+                            <publishingServerId>central</publishingServerId>
+                            <autoPublish>false</autoPublish>
+                            <waitUntil>validated</waitUntil>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>
 
 

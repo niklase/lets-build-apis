@@ -21,23 +21,7 @@
     <packaging>jar</packaging>
 
     <name>openapi</name>
-    <description>OpenAPI related funtionality</description>
-    <organization>
-        <name>Zuunr AB</name>
-        <url>https://www.zuunr.com</url>
-    </organization>
-    <licenses>
-        <license>
-            <name>Zuunr License, Draft 1.0</name>
-            <url>https://www.zuunr.com</url>
-        </license>
-    </licenses>
-    <developers>
-        <developer>
-            <name>Zuunr</name>
-            <email>robot@zuunr.com</email>
-        </developer>
-    </developers>
+    <description>OpenAPI related functionality</description>
     <properties>
         <revision>SNAPSHOT</revision>
         <graalvm.version>22.2.0</graalvm.version>
