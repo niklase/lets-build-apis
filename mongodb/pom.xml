@@ -12,21 +12,8 @@
     <artifactId>mongodb</artifactId>
     <version>${databiit}</version>
     <name>mongodb</name>
-    <description>JSON format MongDB API</description>
+    <description>JSON format MongoDB API</description>
     <packaging>jar</packaging>
-    <url/>
-    <licenses>
-        <license/>
-    </licenses>
-    <developers>
-        <developer/>
-    </developers>
-    <scm>
-        <connection/>
-        <developerConnection/>
-        <tag/>
-        <url/>
-    </scm>
     <dependencies>
         <dependency>
             <groupId>org.springframework.boot</groupId>

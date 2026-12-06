@@ -1,0 +1,50 @@
+name: Publish to Maven Central
+
+# This file lives at public/.github/workflows/publish.yml in the databiit
+# source repo and reaches this location (.github/workflows/publish.yml) via
+# `git subtree push --prefix=public --rejoin lets-build-apis main`, same as
+# every other file under public/. It only ever runs here, in lets-build-apis,
+# which is where the Central Portal and GPG secrets are configured.
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          server-id: central
+          server-username: CENTRAL_USERNAME
+          server-password: CENTRAL_PASSWORD
+          gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
+          gpg-passphrase: GPG_PASSPHRASE
+
+      - name: Set release version from the pushed tag
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          mvn -B versions:set -DnewVersion="$VERSION" -DgenerateBackupPoms=false
+
+      # json-tester is only a test-scope dependency of openapi/mongodb/dcentb.
+      # Install it locally so their test sources resolve it, without publishing
+      # it to Central in this round.
+      - name: Install json-tester locally (not published)
+        run: mvn -B -pl json-tester install -DskipTests
+
+      - name: Sign and deploy parent, openapi, mongodb and dcentb to Central
+        env:
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
+          CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          mvn -B -pl parent,openapi,mongodb,dcentb \
+            -P central-release \
+            -Dgpg.passphrase="$GPG_PASSPHRASE" \
+            deploy
