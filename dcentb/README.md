@@ -123,12 +123,16 @@ That is all. dcentb now handles `POST`, `GET`, `PATCH`, and `DELETE` for any pat
 
 The Swagger UI is available at `http://localhost:8080/swagger`.
 
-**Many collections?** Split a collection's own `paths` and `x-dcentb.collections.<name>` block out
-into `src/main/resources/collections/<name>.json`, leaving the root spec file with everything
-shared (components, security schemes, async config, ...). dcentb merges every file it finds there
-automatically - nothing to opt in. See `dcentb-students-demo`'s README for a worked example. Run
-`com.zuunr.dcentb.schema.ValidateDcentbSpecCli <path>` against the root spec or a single
-collection file for fast, Spring-free feedback while editing.
+**Many collections?** Split a collection's own `paths`, its own `components.schemas` entries, and
+its `x-dcentb.collections.<name>` block out into `src/main/resources/collections/<name>.json`,
+leaving the root spec file with everything shared (common schemas, security schemes, async
+config, ...). dcentb merges every file it finds there automatically - nothing to opt in. A
+collection file is a genuine (partial) OpenAPI document - same key paths as the root file - so a
+schema it references but doesn't own can be stubbed as `{"x-dcentb-defined-elsewhere": true}`,
+letting the file stay self-consistent (and openable on its own in a generic OpenAPI editor) without
+duplicating the real definition. See `AGENTS.md` for the conventions, and `dcentb-students-demo`'s
+README for a worked example. Run `com.zuunr.dcentb.schema.ValidateDcentbSpecCli <path>` against the
+root spec or a single collection file for fast, Spring-free feedback while editing.
 
 ---
 

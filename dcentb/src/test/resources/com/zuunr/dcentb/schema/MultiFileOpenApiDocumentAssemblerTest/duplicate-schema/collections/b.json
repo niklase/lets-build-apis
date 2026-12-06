@@ -1,0 +1,6 @@
+{
+  "paths": { "/b": { "get": {} } },
+  "components": {
+    "schemas": { "Shared_v1": { "type": "object" } }
+  }
+}

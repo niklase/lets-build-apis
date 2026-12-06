@@ -1,17 +1,43 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://zuunr.com/dcentb/collection-file.schema.json",
-  "description": "Shape of one per-collection file under a dcentb spec's 'collections/' directory (see MultiFileOpenApiDocumentAssembler): that collection's own 'paths' entries, plus the same block x-dcentb.schema.json's '$defs.collection' describes for an inline collection - duplicated here on purpose, not referenced across files, since cross-document $ref/$dynamicRef resolution isn't something we've verified this validator library supports reliably (see x-dcentb.schema.json's own Schema-Object-validation caveat for the same kind of caution). Keep the 'collection' shape below in sync with x-dcentb.schema.json's '$defs.collection'/'permissionSet'/'anySchema' if either changes.",
+  "description": "Shape of one file under a dcentb spec's 'collections/' directory (see MultiFileOpenApiDocumentAssembler). Deliberately mirrors real OpenAPI structure - 'paths', 'components.schemas', 'x-dcentb.collections.<name>' - using the exact same key paths the root document itself uses, so a collection file is a genuine (if partial) OpenAPI document: $refs inside it use the standard '#/components/schemas/...' pointer, and the file can be opened directly in generic OpenAPI tooling for visual feedback (once the two fields no real OpenAPI document can omit - 'openapi' and 'info' - are added, e.g. by a preview helper; a collection file itself is never required to carry them). A file may declare any number of collections and any number of schemas - the assembler does not require a 1:1 file-to-collection mapping; see AGENTS.md for the recommended (but not enforced) convention of one collection per file. The '$defs.collection'/'permissionSet'/'anySchema' shapes are intentionally duplicated from x-dcentb.schema.json rather than $ref'd across files - see that file's own Schema-Object-validation caveat for why cross-document $ref isn't relied on here.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["paths", "collection"],
+  "minProperties": 1,
   "properties": {
     "paths": {
-      "description": "This collection's own OpenAPI path items, merged verbatim into the root document's 'paths' by MultiFileOpenApiDocumentAssembler. Validated structurally (as real OpenAPI path items) only after merging - see OpenApiDocumentValidator.",
+      "description": "OpenAPI path items, merged verbatim into the root document's own 'paths' by MultiFileOpenApiDocumentAssembler. Validated structurally (as real OpenAPI path items) only after merging - see OpenApiDocumentValidator.",
       "type": "object"
     },
+    "components": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemas": {
+          "description": "Merged into the root document's own 'components.schemas' by name. A schema name must have exactly one real definition across the root document and every collection file combined - declaring the same name as a real schema in two places fails fast. A schema this file references but doesn't own may instead be stubbed as {\"x-dcentb-defined-elsewhere\": true} (any other content is ignored) purely so this file's own $refs resolve when opened standalone - the assembler never merges a stubbed entry's content, and a name that is stubbed everywhere but never actually defined anywhere also fails fast.",
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/anySchema" }
+        }
+      }
+    },
+    "x-dcentb": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "collections": {
+          "description": "Merged into the root document's own 'x-dcentb.collections' by name - same collision rule as 'components.schemas': a collection name must have exactly one real definition across the root document and every collection file combined.",
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/collection" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "anySchema": {
+      "type": ["object", "boolean"]
+    },
     "collection": {
-      "description": "Same shape as an entry under x-dcentb.schema.json's 'x-dcentb.collections.<name>' - merged there under this file's own name (the filename, minus '.json') by MultiFileOpenApiDocumentAssembler.",
       "type": "object",
       "additionalProperties": false,
       "required": ["dbSchema"],
@@ -31,11 +57,6 @@
           }
         }
       }
-    }
-  },
-  "$defs": {
-    "anySchema": {
-      "type": ["object", "boolean"]
     },
     "permissionSet": {
       "type": "object",

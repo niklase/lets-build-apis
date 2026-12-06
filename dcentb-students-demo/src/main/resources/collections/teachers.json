@@ -569,51 +569,122 @@
       }
     }
   },
-  "collection": {
-    "permissions": {
-      "admin": {
-        "readCollection": {},
-        "readItem": {},
-        "writeItem": {}
+  "components": {
+    "schemas": {
+      "Teachers_item_v1": {
+        "x-ui": {
+          "properties": [
+            {
+              "name": "name",
+              "displayName": {
+                "en_US": "Name"
+              }
+            },
+            {
+              "name": "teacherId",
+              "displayName": {
+                "en_US": "Teacher ID"
+              }
+            },
+            {
+              "name": "status",
+              "displayName": {
+                "en_US": "Status"
+              }
+            }
+          ]
+        },
+        "properties": {
+          "classSummary": {
+            "properties": {
+              "atRiskCount": {
+                "type": "integer"
+              },
+              "averageAttendancePercent": {
+                "type": "number"
+              },
+              "studentCount": {
+                "type": "integer"
+              },
+              "updatedAt": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta_item_v1"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ACTIVE",
+              "INACTIVE"
+            ],
+            "type": "string"
+          },
+          "teacherId": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Meta_item_v1": {
+        "x-dcentb-defined-elsewhere": true
       }
-    },
-    "dbSchema": {
-      "properties": {
-        "classSummary": {
+    }
+  },
+  "x-dcentb": {
+    "collections": {
+      "teachers": {
+        "permissions": {
+          "admin": {
+            "readCollection": {},
+            "readItem": {},
+            "writeItem": {}
+          }
+        },
+        "dbSchema": {
           "properties": {
-            "updatedAt": {
+            "classSummary": {
+              "properties": {
+                "updatedAt": {
+                  "type": "string"
+                },
+                "studentCount": {
+                  "type": "integer"
+                },
+                "atRiskCount": {
+                  "type": "integer"
+                },
+                "averageAttendancePercent": {
+                  "type": "number"
+                }
+              },
+              "type": "object"
+            },
+            "teacherId": {
               "type": "string"
             },
-            "studentCount": {
-              "type": "integer"
+            "name": {
+              "type": "string"
             },
-            "atRiskCount": {
-              "type": "integer"
+            "status": {
+              "type": "string",
+              "enum": [
+                "ACTIVE",
+                "INACTIVE"
+              ]
             },
-            "averageAttendancePercent": {
-              "type": "number"
+            "meta": {
+              "$ref": "#/components/schemas/Meta_item_v1"
             }
           },
           "type": "object"
-        },
-        "teacherId": {
-          "type": "string"
-        },
-        "name": {
-          "type": "string"
-        },
-        "status": {
-          "type": "string",
-          "enum": [
-            "ACTIVE",
-            "INACTIVE"
-          ]
-        },
-        "meta": {
-          "$ref": "#/components/schemas/Meta_item_v1"
         }
-      },
-      "type": "object"
+      }
     }
   }
 }

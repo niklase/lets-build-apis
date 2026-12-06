@@ -1,4 +1,4 @@
 {
   "paths": { "/teachers": { "get": {} } },
-  "collection": { "dbSchema": true, "permissions": { "admin": {} } }
+  "x-dcentb": { "collections": { "teachers": { "dbSchema": true, "permissions": { "admin": {} } } } }
 }

@@ -1,0 +1,9 @@
+{
+  "paths": { "/todos": { "get": {} } },
+  "components": {
+    "schemas": { "Ghost_v1": { "x-dcentb-defined-elsewhere": true } }
+  },
+  "x-dcentb": {
+    "collections": { "todos": { "dbSchema": true } }
+  }
+}

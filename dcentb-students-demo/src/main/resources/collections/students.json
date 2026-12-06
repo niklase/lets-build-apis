@@ -1580,136 +1580,224 @@
       }
     }
   },
-  "collection": {
-    "permissions": {
-      "admin": {
-        "readCollection": {},
-        "readItem": {},
-        "writeItem": {}
-      },
-      "student": {
-        "readCollection": {
-          "properties": {
-            "description": "This is the 'items' property of the collection that is of type array (which is described by a keyword that is also called 'items' which contains the schema for every item in the array)",
-            "items": {
-              "items": {
-                "$ref": "#/x-dcentb/collections/students/permissions/student/readItem"
-              },
-              "type": "array"
-            }
-          }
-        },
-        "readItem": {
-          "properties": {
-            "meta": {
-              "properties": {
-                "etag": false
+  "components": {
+    "schemas": {
+      "Students_item_v1": {
+        "x-ui": {
+          "properties": [
+            {
+              "name": "name",
+              "displayName": {
+                "en_US": "Name"
               }
             },
-            "studentId": {
-              "const": {
-                "$data": "/authenticatedUser/userId"
+            {
+              "name": "studentId",
+              "displayName": {
+                "en_US": "Student ID"
+              }
+            },
+            {
+              "name": "grade",
+              "displayName": {
+                "en_US": "Grade"
+              }
+            },
+            {
+              "name": "attendancePercent",
+              "displayName": {
+                "en_US": "Attendance %"
+              }
+            },
+            {
+              "name": "email",
+              "displayName": {
+                "en_US": "Email"
+              }
+            },
+            {
+              "name": "teacherId",
+              "displayName": {
+                "en_US": "Teacher ID"
               }
             }
-          },
-          "required": [
-            "studentId"
           ]
         },
-        "writeItem": {
-          "additionalProperties": false,
-          "properties": {
-            "email": true,
-            "studentId": {
-              "const": {
-                "$data": "#/authenticatedUser/userId"
-              }
-            }
+        "properties": {
+          "attendancePercent": {
+            "type": "integer"
+          },
+          "email": {
+            "type": "string"
+          },
+          "grade": {
+            "enum": [
+              "A",
+              "B",
+              "C",
+              "D",
+              "E",
+              "F"
+            ],
+            "type": "string"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta_item_v1"
+          },
+          "name": {
+            "type": "string"
+          },
+          "studentId": {
+            "type": "string"
+          },
+          "teacher": {
+            "type": "object"
+          },
+          "teacherId": {
+            "type": "string"
           }
-        }
+        },
+        "type": "object"
       },
-      "teacher": {
-        "readCollection": {
-          "properties": {
-            "items": {
-              "items": {
-                "$ref": "#/x-dcentb/collections/students/permissions/teacher/readItem"
-              },
-              "type": "array"
-            }
-          }
-        },
-        "readItem": {
-          "properties": {
-            "teacherId": {
-              "const": {
-                "$data": "#/authenticatedUser/userId"
-              }
-            }
-          },
-          "required": [
-            "teacherId"
-          ]
-        },
-        "writeItem": {
-          "properties": {
-            "teacherId": {
-              "const": {
-                "$data": "#/authenticatedUser/userId"
-              }
-            }
-          }
-        }
+      "Meta_item_v1": {
+        "x-dcentb-defined-elsewhere": true
       }
-    },
-    "stateTransitionSchema": {
-      "properties": {
-        "newState": {
-          "anyOf": [
-            {
+    }
+  },
+  "x-dcentb": {
+    "collections": {
+      "students": {
+        "permissions": {
+          "admin": {
+            "readCollection": {},
+            "readItem": {},
+            "writeItem": {}
+          },
+          "student": {
+            "readCollection": {
               "properties": {
-                "attendancePercent": {
-                  "minimum": 50
-                },
-                "grade": {
-                  "enum": [
-                    "A",
-                    "B",
-                    "C",
-                    "D",
-                    "E"
-                  ]
+                "description": "This is the 'items' property of the collection that is of type array (which is described by a keyword that is also called 'items' which contains the schema for every item in the array)",
+                "items": {
+                  "items": {
+                    "$ref": "#/x-dcentb/collections/students/permissions/student/readItem"
+                  },
+                  "type": "array"
                 }
               }
             },
-            {
+            "readItem": {
               "properties": {
-                "attendancePercent": {
-                  "minimum": 0
+                "meta": {
+                  "properties": {
+                    "etag": false
+                  }
                 },
-                "grade": {
-                  "enum": [
-                    "F"
-                  ]
+                "studentId": {
+                  "const": {
+                    "$data": "/authenticatedUser/userId"
+                  }
+                }
+              },
+              "required": [
+                "studentId"
+              ]
+            },
+            "writeItem": {
+              "additionalProperties": false,
+              "properties": {
+                "email": true,
+                "studentId": {
+                  "const": {
+                    "$data": "#/authenticatedUser/userId"
+                  }
                 }
               }
             }
-          ],
-          "properties": {
-            "teacher": {
+          },
+          "teacher": {
+            "readCollection": {
+              "properties": {
+                "items": {
+                  "items": {
+                    "$ref": "#/x-dcentb/collections/students/permissions/teacher/readItem"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "readItem": {
+              "properties": {
+                "teacherId": {
+                  "const": {
+                    "$data": "#/authenticatedUser/userId"
+                  }
+                }
+              },
               "required": [
-                "status"
+                "teacherId"
+              ]
+            },
+            "writeItem": {
+              "properties": {
+                "teacherId": {
+                  "const": {
+                    "$data": "#/authenticatedUser/userId"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "stateTransitionSchema": {
+          "properties": {
+            "newState": {
+              "anyOf": [
+                {
+                  "properties": {
+                    "attendancePercent": {
+                      "minimum": 50
+                    },
+                    "grade": {
+                      "enum": [
+                        "A",
+                        "B",
+                        "C",
+                        "D",
+                        "E"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "properties": {
+                    "attendancePercent": {
+                      "minimum": 0
+                    },
+                    "grade": {
+                      "enum": [
+                        "F"
+                      ]
+                    }
+                  }
+                }
+              ],
+              "properties": {
+                "teacher": {
+                  "required": [
+                    "status"
+                  ]
+                }
+              },
+              "required": [
+                "teacher"
               ]
             }
-          },
-          "required": [
-            "teacher"
-          ]
+          }
+        },
+        "dbSchema": {
+          "$ref": "#/components/schemas/Students_item_v1"
         }
       }
-    },
-    "dbSchema": {
-      "$ref": "#/components/schemas/Students_item_v1"
     }
   }
 }

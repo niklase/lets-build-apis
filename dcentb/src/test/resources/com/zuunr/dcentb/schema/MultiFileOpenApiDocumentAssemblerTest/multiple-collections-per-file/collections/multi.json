@@ -1,0 +1,12 @@
+{
+  "paths": {
+    "/a": { "get": {} },
+    "/b": { "get": {} }
+  },
+  "x-dcentb": {
+    "collections": {
+      "a": { "dbSchema": true },
+      "b": { "dbSchema": true }
+    }
+  }
+}

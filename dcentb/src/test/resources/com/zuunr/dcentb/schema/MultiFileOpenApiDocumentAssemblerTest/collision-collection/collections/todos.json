@@ -1,4 +1,4 @@
 {
-  "paths": { "/todos": { "get": {} } },
-  "collection": { "dbSchema": true }
+  "paths": { "/todos-again": { "get": {} } },
+  "x-dcentb": { "collections": { "todos": { "dbSchema": true } } }
 }

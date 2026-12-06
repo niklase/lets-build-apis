@@ -1,0 +1,20 @@
+{
+  "paths": { "/todos": { "get": {} } },
+  "components": {
+    "schemas": {
+      "Todo_item_v1": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string" },
+          "meta": { "$ref": "#/components/schemas/Meta_item_v1" }
+        }
+      },
+      "Meta_item_v1": { "x-dcentb-defined-elsewhere": true }
+    }
+  },
+  "x-dcentb": {
+    "collections": {
+      "todos": { "dbSchema": { "$ref": "#/components/schemas/Todo_item_v1" } }
+    }
+  }
+}

@@ -74,4 +74,45 @@ class MultiFileOpenApiDocumentAssemblerTest {
         assertTrue(exception.getMessage().contains("todos.json"), exception.getMessage());
         assertTrue(exception.getMessage().contains("permisions"), exception.getMessage());
     }
+
+    @Test
+    @DisplayName("a collection file's own real schema merges in, and a '$ref' to a schema only stubbed there resolves against the root's real one")
+    void schemasMergeAndPlaceholderIsSkippedInFavorOfTheRealDefinition() throws Exception {
+        JsonObject document = MultiFileOpenApiDocumentAssembler.assemble(rootResource("with-schemas"));
+
+        JsonObject schemas = document.get(JsonArray.of("components", "schemas")).getJsonObject();
+        assertTrue(schemas.containsKey("Todo_item_v1"), "the collection file's own real schema should be merged in");
+        // The stub from the collection file must never overwrite the root's real definition.
+        assertEquals("object", schemas.get("Meta_item_v1").getJsonObject().get("type").getString());
+        assertTrue(schemas.get("Meta_item_v1").getJsonObject().containsKey("properties"),
+                "the merged Meta_item_v1 must be the root's real definition, not the collection file's stub");
+    }
+
+    @Test
+    @DisplayName("the same schema name declared as a real definition in two different collection files fails fast")
+    void duplicateRealSchemaFailsFast() {
+        IllegalStateException exception = assertThrows(IllegalStateException.class,
+                () -> MultiFileOpenApiDocumentAssembler.assemble(rootResource("duplicate-schema")));
+        assertTrue(exception.getMessage().contains("Shared_v1"), exception.getMessage());
+    }
+
+    @Test
+    @DisplayName("a schema that is only ever stubbed (never really defined anywhere) fails fast")
+    void danglingPlaceholderFailsFast() {
+        IllegalStateException exception = assertThrows(IllegalStateException.class,
+                () -> MultiFileOpenApiDocumentAssembler.assemble(rootResource("dangling-placeholder")));
+        assertTrue(exception.getMessage().contains("Ghost_v1"), exception.getMessage());
+    }
+
+    @Test
+    @DisplayName("a single collection file may declare more than one collection - both are merged")
+    void oneFileMayDeclareMultipleCollections() throws Exception {
+        JsonObject document = MultiFileOpenApiDocumentAssembler.assemble(rootResource("multiple-collections-per-file"));
+
+        JsonObject collections = document.get(JsonArray.of("x-dcentb", "collections")).getJsonObject();
+        assertTrue(collections.containsKey("a"));
+        assertTrue(collections.containsKey("b"));
+        assertTrue(document.get("paths").getJsonObject().containsKey("/a"));
+        assertTrue(document.get("paths").getJsonObject().containsKey("/b"));
+    }
 }

@@ -1,0 +1,11 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "With schemas", "version": "1.0.0" },
+  "paths": {},
+  "components": {
+    "schemas": {
+      "Meta_item_v1": { "type": "object", "properties": { "id": { "type": "string" } } }
+    }
+  },
+  "x-dcentb": {}
+}
