@@ -21,7 +21,7 @@ import java.util.Set;
  * render-time renderer falls back to the raw key itself when displayName is absent).
  * <p>
  * Scope is deliberately narrow - only schemas reachable by walking "paths.*.*.responses.
- * <2xx>.content['application/json'].schema" (following "$ref" and recursing into nested
+ * &lt;2xx&gt;.content['application/json'].schema" (following "$ref" and recursing into nested
  * object properties and array "items"). Request bodies, non-2xx responses, and any
  * "components.schemas" entry nothing references are left completely untouched.
  * <p>

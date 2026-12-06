@@ -21,7 +21,7 @@ import java.util.Set;
  * exactly as a single-file deployment would read it; this is purely additive). A
  * collection file is itself a genuine (partial) OpenAPI document - see
  * collection-file.schema.json - and may declare any number of "paths", any number of
- * "components.schemas" entries, and any number of "x-dcentb.collections.<name>" blocks;
+ * "components.schemas" entries, and any number of "x-dcentb.collections.&lt;name&gt;" blocks;
  * there is no required 1:1 mapping between a file and a single collection (see AGENTS.md
  * for the recommended, but not enforced, convention).
  * <p>

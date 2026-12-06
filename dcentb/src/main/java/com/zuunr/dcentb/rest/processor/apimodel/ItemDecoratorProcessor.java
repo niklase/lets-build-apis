@@ -14,7 +14,7 @@ import com.zuunr.json.JsonValue;
  *
  * The collection's common name (e.g. "widgets", or "domain-1/houses" for a nested
  * resource) is derived via CollectionNameProvider, exactly as PreOperationAccessController
- * already does for "x-dcentb.collections.<name>...". Each "/"-separated segment has its
+ * already does for "x-dcentb.collections.&lt;name&gt;...". Each "/"-separated segment has its
  * hyphens replaced with underscores (Java package names can't contain hyphens) and the
  * segments are joined with ".", then appended to the app's configured
  * "x-dcentb.decoratorBasePackage" + ".collections." to form a fully-qualified class name,
@@ -32,7 +32,7 @@ import com.zuunr.json.JsonValue;
  * The resolved class may optionally be a Spring bean (e.g. annotated @Component) instead
  * of relying on the (JsonValue) constructor convention - see resolveDelegate(), which
  * checks DcentbApplicationContextHolder first. That lets a decorator use normal
- * @Autowired/constructor injection (a RestTemplate, a cache bean, a custom service,
+ * {@code @Autowired}/constructor injection (a RestTemplate, a cache bean, a custom service,
  * etc.) when it needs to; if it isn't a Spring bean, nothing changes from the plain
  * reflective path.
  */
