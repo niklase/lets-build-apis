@@ -13,7 +13,7 @@ import com.zuunr.mongodb.MongoJsonDB;
  * from "attendancePercent" on whichever state it's handed via "itemState". Picked up
  * automatically by CurrentStateItemDecorator/NewStateItemDecorator because
  * students-demo.openapi.json sets x-dcentb.decoratorBasePackage=com.zuunr.demo.students and this
- * class sits at <that package>.collections.students.ItemDecorator.
+ * class sits at &lt;that package&gt;.collections.students.ItemDecorator.
  *
  * Also embeds "teacher" - the full teachers/{id} item referenced by this student's
  * "teacherId" - so the students stateTransitionSchema can require newState.teacher.status
