@@ -217,7 +217,17 @@ public final class EffectiveOpenApiDoc {
         return updatedPaths;
     }
 
+    /**
+     * Strips "/new"/"/edit" first (the synthetic CRUD form pages {@code
+     * RequestHandlerProvider#withCrudFormPathsAndActions} adds, resolved to the same
+     * logical collection as the real path they're derived from - run *before* this class so
+     * they also get a "dbCollection" baked in) before the existing "/getCollection"/"{var}"
+     * stripping.
+     */
     private static String collectionNameFromPath(String path) {
+        if (path.endsWith("/new") || path.endsWith("/edit")) {
+            path = path.substring(0, path.lastIndexOf('/'));
+        }
         if (path.endsWith("/getCollection")) {
             path = path.substring(0, path.length() - "/getCollection".length());
         } else {

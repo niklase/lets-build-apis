@@ -63,6 +63,9 @@ public class HtmlRenderingProcessor extends Processor {
 
         JsonObject rawModel = config.putAll(requestContext);
         JsonObject viewModel = HtmlViewModelBuilder.build(rawModel);
+        if ("redirect".equals(viewModel.get("viewType").getString())) {
+            return requestContext.put(RESPONSE, redirectResponse(viewModel));
+        }
         String body = renderer().render(templateFor(viewModel), viewModel);
 
         JsonObject htmlResponse = JsonObject.EMPTY
@@ -81,6 +84,20 @@ public class HtmlRenderingProcessor extends Processor {
             renderer = FreemarkerRenderer.fromApplicationContext();
         }
         return renderer;
+    }
+
+    /**
+     * A successful create/update/delete's destination (html-ui-rendering-design.md's
+     * full-CRUD-HTML-UI extension, section 6): htmx's own submit (hx-post/patch/delete) is an
+     * AJAX call, not a page navigation, so a real 3xx here would just have htmx try to swap
+     * the redirect target's body in as a fragment. "HX-Redirect" is htmx's own convention for
+     * "navigate the whole browser there instead" - status 200, empty body.
+     */
+    private JsonObject redirectResponse(JsonObject viewModel) {
+        String location = viewModel.get("location", JsonValue.NULL).getString();
+        return JsonObject.EMPTY
+                .put("status", 200)
+                .put("headers", JsonObject.EMPTY.put("hx-redirect", JsonArray.of(location)));
     }
 
     private JsonObject redirectToLogin(JsonObject request) {

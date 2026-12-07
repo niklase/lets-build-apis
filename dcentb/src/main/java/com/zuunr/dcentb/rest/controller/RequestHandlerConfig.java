@@ -6,6 +6,8 @@ import com.zuunr.dcentb.rest.requesthandler.ReadItemRequestHandler;
 import com.zuunr.dcentb.rest.requesthandler.html.Auth0CallbackRequestHandler;
 import com.zuunr.dcentb.rest.requesthandler.html.Auth0LoginRedirectRequestHandler;
 import com.zuunr.dcentb.rest.requesthandler.html.CollectionsIndexRequestHandler;
+import com.zuunr.dcentb.rest.requesthandler.html.CreateFormRequestHandler;
+import com.zuunr.dcentb.rest.requesthandler.html.EditFormRequestHandler;
 import com.zuunr.dcentb.rest.requesthandler.html.LoginPageRequestHandler;
 import com.zuunr.dcentb.rest.requesthandler.html.LoginSubmitRequestHandler;
 import com.zuunr.dcentb.rest.requesthandler.html.LogoutRequestHandler;
@@ -51,6 +53,10 @@ public class RequestHandlerConfig {
             requestHandler = config.as(LoginSubmitRequestHandler.class);
         } else if (isMethod("post") && "/ui/logout".equals(path)) {
             requestHandler = config.as(LogoutRequestHandler.class);
+        } else if (isMethod("get") && path.matches(".*/new$")) {
+            requestHandler = config.as(CreateFormRequestHandler.class);
+        } else if (isMethod("get") && path.matches(".*/\\{[^}]+\\}/edit$")) {
+            requestHandler = config.as(EditFormRequestHandler.class);
         } else if (isMethod("get")) {
 
             if (path.matches(".*/\\{[^}]+\\}$")) {

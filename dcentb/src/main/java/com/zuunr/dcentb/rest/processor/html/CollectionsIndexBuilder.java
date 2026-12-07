@@ -1,5 +1,6 @@
 package com.zuunr.dcentb.rest.processor.html;
 
+import com.zuunr.dcentb.rest.html.CollectionVisibility;
 import com.zuunr.dcentb.rest.html.DisplayNameResolver;
 import com.zuunr.dcentb.rest.processor.Processor;
 import com.zuunr.json.JsonArray;
@@ -52,7 +53,7 @@ public class CollectionsIndexBuilder extends Processor {
         JsonArray collections = JsonArray.EMPTY;
         for (String name : collectionsConfig.keySet()) {
             JsonObject collectionConfig = collectionsConfig.get(name).getJsonObject();
-            if (!visibleTo(callerPermissions, collectionConfig)) {
+            if (!CollectionVisibility.isVisibleTo(callerPermissions, collectionConfig)) {
                 continue;
             }
             JsonValue displayName = collectionConfig.get(JsonArray.of("ui", "displayName"));
@@ -68,17 +69,4 @@ public class CollectionsIndexBuilder extends Processor {
                 .put(RESPONSE, JsonObject.EMPTY.put("status", 200).put("body", JsonObject.EMPTY.put("collections", collections)));
     }
 
-    private static boolean visibleTo(JsonArray callerPermissions, JsonObject collectionConfig) {
-        if (callerPermissions == null) {
-            return true; // no security scheme configured at all - the rest of the API is equally open
-        }
-        JsonObject permissions = collectionConfig.get("permissions", JsonObject.EMPTY).getJsonObject();
-        for (JsonValue permission : callerPermissions) {
-            String permissionName = permission.getString();
-            if (SUPERUSER_PERMISSION.equals(permissionName) || permissions.containsKey(permissionName)) {
-                return true;
-            }
-        }
-        return false;
-    }
 }

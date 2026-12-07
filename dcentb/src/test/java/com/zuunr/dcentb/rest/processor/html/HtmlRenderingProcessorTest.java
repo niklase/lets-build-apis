@@ -22,6 +22,8 @@ class HtmlRenderingProcessorTest {
 
     private static final JsonValue CONFIG = JsonValueFactory.create("""
             {
+              "method": "get",
+              "path": "/todos",
               "operation": {
                 "summary": "List todos",
                 "responses": {"200": {"content": {"application/json": {"schema": {

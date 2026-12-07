@@ -235,6 +235,28 @@ class EffectiveOpenApiDocTest {
         assertEquals("object", collectionSchema(effective, "same_name").get("type").getString());
     }
 
+    @Test
+    @DisplayName("the synthetic CRUD form paths (\".../new\", \".../{id}/edit\") resolve to the same collection as the real path they're derived from")
+    void crudFormPathsResolveToTheSameCollection() {
+        JsonValue doc = JsonValueFactory.create("""
+                {
+                  "paths": {
+                    "/students": {"get": {}, "post": {}},
+                    "/students/new": {"get": {}},
+                    "/students/{id}": {"get": {}, "patch": {}},
+                    "/students/{id}/edit": {"get": {}}
+                  },
+                  "x-dcentb": {"collections": {"students": {"dbSchema": {"type": "object", "properties": {}}}}},
+                  "components": {"schemas": {}}
+                }
+                """);
+
+        JsonValue effective = doc.as(EffectiveOpenApiDoc.class).getJsonValue();
+
+        assertEquals("students", effective.get(JsonArray.of("paths", "/students/new", "get", "x-dcentb", "mongodb", "collection")).getString());
+        assertEquals("students", effective.get(JsonArray.of("paths", "/students/{id}/edit", "get", "x-dcentb", "mongodb", "collection")).getString());
+    }
+
     private static JsonValue collectionSchema(JsonValue effectiveDoc, String dbCollection) {
         return effectiveDoc.get(JsonArray.of("x-dcentb", "mongodb", "collectionSchemas", dbCollection));
     }

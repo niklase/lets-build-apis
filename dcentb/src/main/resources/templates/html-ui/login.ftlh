@@ -2,7 +2,7 @@
      html-ui-rendering-design.md section 8. Always a full page (never an htmx fragment): a
      login form is never submitted via htmx. -->
 <#import "layout.ftlh" as layout>
-<@layout.page title="Log in" isHtmx=false>
+<@layout.page title="Log in" isHtmx=false showLogout=false>
 <h1>Log in</h1>
 <#if errorMessage??>
 <p class="error">${errorMessage}</p>

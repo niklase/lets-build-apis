@@ -8,8 +8,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -21,7 +19,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class HtmlViewModelBuilderTest {
 
     private static JsonObject rawModel(JsonValue responseSchema, String uri, int status, JsonValue body) {
+        String path = uri.split("\\?")[0];
         return JsonObject.EMPTY
+                .put("method", "get")
+                .put("path", path)
                 .put("operation", JsonObject.EMPTY.put("summary", "List todos").put("responses",
                         JsonObject.EMPTY.put(String.valueOf(status), JsonObject.EMPTY.put("content",
                                 JsonObject.EMPTY.put("application/json", JsonObject.EMPTY.put("schema", responseSchema))))))
@@ -99,16 +100,37 @@ class HtmlViewModelBuilderTest {
     }
 
     @Test
-    @DisplayName("pagination only appears when the request named an explicit limit")
-    void paginationNeedsExplicitLimit() {
+    @DisplayName("no pagination heuristic: a collection response with no sibling link renders no \"extraNode\" at all")
+    void noServerProvidedLinkMeansNoExtraNode() {
         JsonValue body = JsonValueFactory.create("{\"items\": [{\"title\": \"a\"}, {\"title\": \"b\"}]}");
 
-        JsonObject withoutLimit = HtmlViewModelBuilder.build(rawModel(JsonObject.EMPTY.jsonValue(), "/todos", 200, body));
-        assertEquals(JsonObject.EMPTY, withoutLimit.get("pagination").getJsonObject());
+        JsonObject model = HtmlViewModelBuilder.build(rawModel(JsonObject.EMPTY.jsonValue(), "/todos?limit=2&offset=2", 200, body));
 
-        JsonObject withLimit = HtmlViewModelBuilder.build(rawModel(JsonObject.EMPTY.jsonValue(), "/todos?limit=2&offset=2", 200, body));
-        assertEquals("/todos?limit=2&offset=4", withLimit.get(JsonArray.of("pagination", "nextHref")).getString());
-        assertEquals("/todos?limit=2&offset=0", withLimit.get(JsonArray.of("pagination", "prevHref")).getString());
+        assertTrue(model.get("extraNode").isNull());
+    }
+
+    @Test
+    @DisplayName("an \"href\"-shaped sibling property of \"items\" (e.g. \"next\") renders generically as \"extraNode\", "
+            + "even though the response schema's own completed x-ui.properties only ever lists \"items\"")
+    void serverProvidedSiblingLinkRendersAsExtraNode() {
+        JsonValue body = JsonValueFactory.create("""
+                {"items": [{"title": "a"}], "next": {"href": "/todos?offset=10"}}
+                """);
+        // Exactly what EffectiveXUi actually bakes in for a schema that only declares
+        // "items" - dcentb injects "next"/"meta.href"-shaped siblings onto collection
+        // responses regardless of what the author's schema says, so this never lists them.
+        JsonValue responseSchema = JsonValueFactory.create("""
+                {"type": "object", "x-ui": {"properties": [{"name": "items"}]},
+                 "properties": {"items": {"type": "array", "items": {}}}}
+                """);
+
+        JsonObject model = HtmlViewModelBuilder.build(rawModel(responseSchema, "/todos", 200, body));
+
+        JsonObject extraNode = model.get("extraNode").getJsonObject();
+        JsonObject nextChild = extraNode.get("children").getJsonArray().get(0).getJsonObject();
+        JsonObject hrefChild = nextChild.get("children").getJsonArray().get(0).getJsonObject();
+        assertTrue(hrefChild.get("isHref").getBoolean());
+        assertEquals("/todos?offset=10", hrefChild.get("value").getString());
     }
 
     @Test

@@ -20,6 +20,19 @@
             <artifactId>dcentb</artifactId>
             <version>1.0-SNAPSHOT</version>
         </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- E2E browser tests only (*E2EIT.java) - see src/test's README. Java binding, not
+             JS/Python, so this stays in the project's existing Maven/JUnit5 toolchain. -->
+        <dependency>
+            <groupId>com.microsoft.playwright</groupId>
+            <artifactId>playwright</artifactId>
+            <version>1.49.0</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>

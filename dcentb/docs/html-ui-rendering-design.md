@@ -1,9 +1,11 @@
-# Generic HTML/HTMX rendering for API resources — design (v1: read-only)
+# Generic HTML/HTMX rendering for API resources — design (v1: read-only, v2: full CRUD)
 
-Status: **implemented.** v1 scope: read-only list and detail views for every collection, plus a
-dashboard page listing all collections, and a cookie-based login for browser navigation.
-Create/update/delete UI, and anything about forms beyond login, is explicitly deferred to a later
-version.
+Status: **implemented**, both v1 and v2. v1 scope (§1-9 below): read-only list and detail views
+for every collection, plus a dashboard page listing all collections, and a cookie-based login for
+browser navigation. v2 (§10-18): Create/Update/Delete, including nested object/array ("inline")
+editing, a Django-Admin-inspired visual theme, and automated Playwright end-to-end tests — the
+scope v1 explicitly deferred. Auth0 browser login (§8a) was added by a separate change after v1
+shipped and is documented here for the first time.
 
 Implementation: `rest/controller/EffectiveXUi.java` (the `x-ui` resolution pass), `rest/html/*`
 (pure rendering/content-negotiation/cookie utilities, no Spring/Mongo dependency),
@@ -172,15 +174,14 @@ Computed once at startup (restart required on spec changes — already true of e
 locale-map shape and same fallback-to-raw-key rule as property-level `displayName`. Used by `/ui`
 and any nav/breadcrumbs.
 
-## 6. List view pagination (open, resolved with an assumption)
+## 6. List view pagination/navigation — superseded, see §13
 
-`ReadCollectionRequestHandler` already supports `limit`/`offset` query params
-(`todo-api.openapi.json`). Whether the response also carries a total count hasn't been checked
-against `MongoToRestCollectionTranslator`'s actual output — the design assumes **no total count is
-required**: "Next" shows whenever `items.length == limit` (there may be more), "Prev" is disabled
-at `offset == 0`. This avoids any API/response-shape change just to support pagination UI. If a
-total count does turn out to already be in the response, it's a free upgrade to an exact page
-count later, not a blocker now.
+v1 shipped a client-side heuristic here ("Next" whenever `items.length == limit`, "Prev" disabled
+at `offset == 0`), reading nothing from the response body itself. **Removed outright in v2, no
+fallback** — see §13: every link a collection view shows now comes from the response body itself
+(any `href`-shaped property anywhere, e.g. a root-level `next`/`best`), never a client-side guess.
+A collection whose backend provides no such link now correctly shows no pagination controls at
+all, rather than a guess that could be wrong.
 
 ## 7. HTMX wiring notes (read-only v1)
 
@@ -213,7 +214,10 @@ session with a real login page, reusing the existing api-key credential and look
   renderer — there's no JSON resource behind a login form, so it doesn't belong in the `x-ui`
   machinery any more than `/swagger`'s hand-written page does. It differs from `/swagger` only in
   that it's routed through the real pipeline (so it can set a cookie on success), not a bare Spring
-  controller.
+  controller. (v2: `layout.ftlh`'s `page` macro takes a `showLogout` parameter, defaulting to
+  `true` everywhere except this one page's own call site — showing a "Log out" link/button on the
+  page where you aren't logged in yet makes no sense, and it also happens to be the only other
+  `button[type=submit]` on that page, which collided with the login form's own submit button.)
 - `POST /ui/login`'s body is a native HTML form submission — `application/x-www-form-urlencoded`,
   not JSON. Nothing in the pipeline parses that content type today (`OASRequestDeserializer`
   assumes JSON bodies); this needs one small, dedicated parser scoped to this one endpoint, not a
@@ -267,6 +271,31 @@ forever, since logging in again doesn't grant a permission that was never there.
   need to lean on the same property, so it's worth keeping that constraint intact rather than
   loosening it later without re-examining this.
 
+## 8a. Auth0 (Google) browser login — added after v1, documented here
+
+A second, OIDC-based login path alongside §8's cookie/api-key form, for deployments that
+configure `dcentb.auth0.*` properties (`RequestHandlerProvider`'s `applyExternalAuth0Config`) —
+entirely opt-in: the `Auth0Session` security scheme, and everything below, only exists in the
+effective document when `openIdConnectUrl`/`clientId`/`clientSecret` are all non-blank, so a
+deployment that never configures Auth0 is completely unaffected.
+
+- Two more synthetic, unauthenticated paths (added by `withHtmlUiPaths` alongside `/ui/login`):
+  `GET /ui/login/auth0` (`Auth0LoginRedirectRequestHandler`/`Auth0LoginRedirectProcessor` — starts
+  the OIDC redirect to Auth0/Google) and `GET /ui/callback` (`Auth0CallbackRequestHandler`/
+  `Auth0CallbackProcessor` — the OIDC redirect target, verifies the ID token and sets the same
+  `dcentb-html-session` cookie §8 already uses).
+- Identity, not permissions: a verified ID token only proves *who* the caller is. Permissions come
+  from a separate `x-dcentb.auth0UserGeneration`-provisioned `auth0-users` collection, looked up by
+  the token's `email` claim (`Auth0UserProvisioner`) — the same `authenticatedUser.permissions`
+  shape either login path ultimately produces, so every permission check elsewhere in this design
+  (§2 step 3, the full-CRUD §11 `FormAccessController`/`CollectionVisibility`) works identically
+  regardless of which login path a given browser session took.
+- `login.ftlh` gets one more button ("Log in with Auth0") alongside the existing api-key form —
+  both remain available simultaneously; Auth0 is additive, not a replacement.
+- See `docs/auth0-browser-login-tutorial.md` for the operator-facing setup walkthrough (secrets,
+  redirect URI, provisioning config) — this section only covers how it fits into the rendering
+  pipeline described elsewhere in this document.
+
 ## 9. Nested objects and array-of-objects rendering — resolved
 
 One recursive "render a value" function, used everywhere a value is rendered (the detail view,
@@ -295,6 +324,236 @@ the collection schema's `x-ui.properties`," not a code change.
 Left open, low priority for v1: no truncation for large arrays — a 500-element array renders as a
 500-`<li>` list on the detail page. Acceptable known limitation (no pagination-within-item yet),
 not a blocker.
+
+## 10. v2: full CRUD — synthetic form paths
+
+`RequestHandlerProvider#withCrudFormPathsAndActions` synthesizes, per declared path, the same way
+§2 synthesizes `/ui` but **collection-dependent** rather than a fixed literal list: `GET
+<collection>/new` wherever a `POST` exists, `GET <collection>/{id}/edit` wherever a `PATCH`/`PUT`
+exists. Run **before** `EffectiveOpenApiDoc` (unlike `withHtmlUiPaths`, which still runs after it):
+these synthetic GETs resolve to the same real, already-declared logical collection as the path
+they're derived from (`EffectiveOpenApiDoc.collectionNameFromPath`/`CollectionNameProvider` both
+strip a trailing `/new`/`/edit` before their existing `/getCollection`/`{id}` stripping), so letting
+`EffectiveOpenApiDoc` see them too is what bakes `x-dcentb.mongodb.collection` onto them —
+`EditFormRequestHandler` (§11) reuses the exact same Mongo-read processors `ReadItemRequestHandler`
+does, and those read that field directly off the operation's own config.
+
+Each synthetic GET also gets the real write operation's own `requestBody` copied onto it (with
+`required` stripped — see §11's note on why), so `EffectiveXUi`'s request-body walk (§10a) completes
+its `x-ui.properties` the same as any other, plus a marker, `x-dcentb-form: "post"|"patch"|"put"`,
+naming which method the rendered form must actually submit as.
+
+The same pass also bakes in, per logical collection, `x-dcentb.collections.<name>.availableActions:
+{"create", "edit", "delete"}` (booleans) — not derivable later from a single operation's own config,
+since `setupPathConfigMapper` strips `paths` entirely before building each operation's config, so
+"does a PATCH also exist on this collection" is otherwise invisible from, say, the GET-collection
+operation's own config. This is what makes Add/Edit/Delete button visibility (§15) possible.
+
+Known, deliberate limitation: an item whose id happens to literally be `new` (on a collection with
+a `POST`) or `edit` (as the last path segment) becomes unreachable via the synthetic convenience
+path — the literal synthetic path always wins over the `{id}` wildcard in `PathConfigMapper`. Not
+checked at startup, unlike `/ui`'s reserved-path collisions: there's no spec-level declaration to
+detect, since this only collides with a runtime data value, not something the author wrote.
+
+### 10a. `EffectiveXUi` also walks request-body schemas
+
+Previously 2xx-response-only (by design, per the original §4). Now also walks every operation's
+`requestBody.content['application/json'].schema` with the same `SchemaWalker`, same cycle-guarded,
+shared-`$ref`-schema-completed-once semantics as the response walk. A schema commonly `$ref`'d by
+both a resource's request body and its response (the usual case) gets completed once either way —
+this is what gives create/edit forms their field order/labels for free, with zero new annotation
+syntax.
+
+## 11. v2: `CreateFormRequestHandler` / `EditFormRequestHandler`
+
+- **`CreateFormRequestHandler`** (`GET <collection>/new`): `AuthenticationProcessor` →
+  `FormAccessController` (new — the same coarse, best-effort "does this caller have any permission
+  at all on this collection" check as `CollectionVisibility`, used everywhere else a write
+  affordance needs gating) → `CreateFormResponseCreator` (new — produces a bare `200`, empty body;
+  `UNRESTRICTED_ACCESS`, since this isn't a per-collection API resource with a response schema to
+  filter).
+- **`EditFormRequestHandler`** (`GET <collection>/{id}/edit`): `AuthenticationProcessor` →
+  `FormAccessController` → **the exact same read pipeline `ReadItemRequestHandler` uses**
+  (`OASRequestDeserializer` → `UserInfoProvider` → `RequestAccessController` →
+  `DatabaseCommandReadCreator` → `DatabaseCommandRunner` → `DatabaseCommandResponseVerifier` →
+  `CurrentStateFromDatabaseApplier` → `CurrentStateItemDecorator` → `CurrentStateAccessController`
+  → `CurrentStateResponseCreator`) — `FormAccessController` is the only addition, gating the
+  coarse *write* permission a plain read wouldn't otherwise apply.
+- `requestBody`'s `required` flag is deliberately stripped off the copy §10 attaches to these
+  synthetic GETs: `OASRequestDeserializer` delegates to `OAS3Deserializer`, which throws a
+  missing-body error for *any* operation whose `requestBody` is `required: true` and has no body,
+  with no method-awareness at all — a bare `GET .../edit` would otherwise 400 on exactly the
+  requestBody its real `PATCH`/`PUT` declares required. The real write operation's own, untouched
+  `requestBody` still enforces `required` on the actual write; this copy only exists for rendering.
+
+## 12. v2: `FormModelBuilder` — the form counterpart of `RenderTreeBuilder`
+
+`rest/processor/html/FormModelBuilder.java`. Recursive, parallel to `RenderTreeBuilder`, but
+builds form *input* nodes instead of display `<dt>/<dd>` nodes, from a request-body schema (never
+a response schema) plus an optional current/submitted value and an optional errors envelope:
+
+```
+scalar: {"kind":"scalar","name","label","widget","required","value"?,"checked"?,"options"?,"error"?}
+object: {"kind":"object","label","fields":[...]}
+array:  {"kind":"array","label","itemFields":[...],"itemTemplate":<node>}
+```
+
+- **Field set**: the request-body schema's own direct `properties`, minus anything marked
+  `readOnly: true` **on the property's own declaration site** (not after resolving a `$ref` —
+  that's where an author marks a shared field read-only for one particular usage). An object field
+  whose children are *all* filtered out this way is dropped entirely, not rendered as an empty
+  section.
+- **Naming**: bracket-path, built while recursing — `address[street]` (nested object),
+  `grades[0][subject]` (an existing array-of-objects row), `grades[__INDEX__][subject]` (the one
+  blank template row — §14 clones this client-side), `tags[0]` (array of scalars, no extra
+  nesting level).
+- **Widget inference**: `boolean` → checkbox, `integer`/`number` → number, `enum` → select (with
+  an `"options"` array on the node), `format: "date"/"date-time"` → the matching HTML5 input type
+  directly (`date`/`datetime-local` — no translation needed, `form.ftlh`'s generic `<input
+  type="${field.widget}">` branch just works), else text; an `x-ui.widget` override on the
+  property's own schema takes priority over all of the above.
+- **Error mapping**: a JSON Pointer like `/request/body/grades/0/subject` (the unified error-body
+  shape every validation/conflict failure already uses — `ApiErrorResponses`/`ApiErrorCreator`)
+  becomes the bracket-path `grades[0][subject]` by stripping the `/request/body` prefix and
+  joining the remaining segments; anything that doesn't start with that prefix, or whose bracket
+  path doesn't match any rendered field (a `readOnly` field that still got rejected, or a
+  conflict error on some unrendered property), lands in a **general-errors list** instead of being
+  silently dropped — rendered once, above the form.
+
+## 13. v2: write-method outcomes, and generic sibling-link rendering
+
+`HtmlViewModelBuilder.build` grows method-aware:
+
+- **A successful write** (`POST`/`PUT`/`PATCH`/`DELETE`, 2xx) never renders a page at all —
+  `viewType: "redirect"`, and `HtmlRenderingProcessor` turns that into a `200` response with an
+  `HX-Redirect` header (htmx's own convention for "navigate the whole browser there" — a real 3xx
+  here would just have htmx try to swap the redirect target's body in as a fragment, since the
+  submit itself is an AJAX call, not a navigation). Destination: the written item's own
+  `meta.href` for create/update; the collection path itself (the operation's declared path with
+  its trailing `{id}` segment stripped) for delete, which has no body to read an href from.
+- **A failed write on an operation with a requestBody** (4xx) re-renders the *same* `"form"`
+  viewType instead of the generic error page — `FormModelBuilder.build` again, but now with
+  whatever was actually submitted (`request.body`) as the current value and the error response's
+  own body as the errors envelope.
+- **`GET .../new` / `.../{id}/edit`** (the `x-dcentb-form` marker from §10) also render `"form"` —
+  blank, or pre-filled from the just-read current item.
+- **Every other top-level property of a collection response** (`next`, `best`,
+  `contacts.business`, any `href`-shaped link anywhere) renders generically alongside the table,
+  via the same `RenderTreeBuilder.buildNode` call already used everywhere else — this needed no
+  new mechanism, just closing a gap: `HtmlViewModelBuilder` used to extract `body.items` for the
+  table and silently discard every sibling property. Order/labels come for free from whatever
+  `x-ui.properties` the response schema declares, same as everything else. See §6: this fully
+  replaces the old pagination heuristic, with no fallback.
+- Availability of the Add/Edit/Delete affordances themselves (§15) is computed once,
+  `availableActionsFor`: structural existence (§10's `availableActions` flags) **and** the same
+  coarse `CollectionVisibility` check the dashboard (§2) already uses — a caller who can't see a
+  collection on the dashboard doesn't see Edit/Delete buttons for it either, even though clicking
+  one through would just 403 harmlessly either way.
+
+## 14. v2: nested object/array editing ("inlines") — client-side mechanics
+
+No server round-trip for Add/Remove — the array submitted is whatever's physically present in the
+form's DOM at submit time, rebuilt in **DOM-encounter order**, not sorted by the numeric literal in
+each input's bracket-path name (removing a row and leaving a gap — rows `0` and `2` remaining —
+still produces a dense 2-element array in the order the rows actually appear).
+
+`templates/html-ui/form-script.ftlh` — one first-party script, inlined via `<#include>` from
+`form.ftlh` (guarded by `<#if !isHtmx>`, so it's only emitted once per real page load, never
+re-executed on a failed-submit htmx swap, which would otherwise register duplicate listeners/
+extensions on every retry) — does two independent jobs:
+
+1. **`htmx.defineExtension("dcentb-json-enc", ...)`** — htmx's own plugin mechanism for fully
+   overriding request serialization (stock `json-enc` only flattens fields with no nesting and no
+   type coercion, which stopped being enough the moment nesting entered scope). `encodeParameters`
+   walks the `<form>` element's own `elements` directly (not htmx's already-flattened
+   `parameters`), parses each bracket-path name, and builds real nested JSON, coercing each leaf
+   from its input's own type (`checkbox` → boolean, always present regardless of checked state;
+   `number` → number or `null` if blank; else string).
+2. **Generic Add/Remove-row handling**, driven by data attributes, not per-field code: "Add" finds
+   the `.inline-group` container's `<template>` (the clone source — deliberately a native
+   `<template>`, never a hidden row, since a hidden row's inputs would still submit a phantom
+   blank row every time), clones it, replaces every `__INDEX__` in the clone's names/ids with
+   `data-next-index` (a monotonically increasing per-container counter, never derived from the
+   current row count — avoids index collisions after a removal), and appends it. "Remove" is
+   wired via **event delegation on `document`**, not a one-time listener — the only way rows added
+   *after* page load also get a working Remove button.
+
+`form.ftlh` has its own recursive macro, `renderField` (parallel to `value.ftlh`'s `renderNode`,
+but defined *before* its own call site in the same file, unlike `value.ftlh` — a same-file macro
+needs to already be registered in FreeMarker's top-to-bottom execution order, unlike an `<#import>`
+of a separate file, which is fully processed before any of its macros can be called).
+
+Not in scope: drag-to-reorder rows; deep nested-inlines-within-array-rows is expected to work
+structurally (the recursion doesn't special-case depth) but isn't the tested target. No change to
+the security surface: the server validates whatever JSON arrives through the normal schema
+pipeline regardless of how the browser's JS assembled it — a client could already send any array
+shape directly via `curl` today, with or without this feature.
+
+## 15. v2: Add/Edit/Delete affordances on the list/detail views
+
+`collection.ftlh`: a "+ Add" button (`${collectionPath}/new`) when `availableActions.create`; per
+row, "Edit" (`${rowHref}/edit`) and a `hx-delete` "Delete" button when `availableActions.edit`/
+`.delete`. `item.ftlh`: the same two buttons once, against `selfHref` (the item's own
+`meta.href`). Delete uses `hx-confirm` (htmx's native confirm-dialog attribute) plus `hx-target="
+#main-content" hx-swap="innerHTML"` — not the default (replacing the button's own content) and
+not a whole-`<body>` swap (which would destroy the page shell on a failed delete, since that
+response's `isHtmx`-aware fragment never includes `<header>` etc.) — `#main-content` (an id added
+to `layout.ftlh`'s `<main>`) is exactly the page's own content area, correct for both outcomes: a
+successful delete never actually swaps anything (§13's `HX-Redirect` short-circuits htmx's normal
+swap handling entirely), and a failed delete's generic error-page fragment replaces just the table,
+leaving the header/CSS/script intact.
+
+## 16. v2: visual theme
+
+`layout.ftlh`'s `<style>` block, in the *style* of Django Admin's classic look (original CSS, not
+literally importing Django's own stylesheet, which is tightly coupled to Django's own markup/class
+names) — palette expressed as CSS custom properties on `:root` so a later re-theme is a small,
+local change: a teal/blue primary for the header bar and primary buttons, muted red for delete
+actions and inline/general errors, alternating row stripes on tables, bordered boxed forms with
+per-field help/error text, bordered nested-object sections, bordered striped inline array rows
+with an "Add another `<label>`" button (deliberately borrowing that exact phrasing — a recognizable
+Django-admin convention). Desktop-first; a "good default," not a dedicated responsive pass.
+
+## 17. v2: automated end-to-end tests
+
+`dcentb-todo-demo/src/test/java/com/zuunr/demo/todo/TodoLifecycleE2EIT.java` — Playwright's Java
+binding (`com.microsoft.playwright:playwright`), a `*E2EIT.java` (Failsafe-bound like every other
+`*IT.java` here, since it needs a live app *and* a real browser — never picked up by a plain
+`mvn test`, only `mvn verify`). `@SpringBootTest(webEnvironment = RANDOM_PORT)` boots the real app
+in-process against a dedicated Mongo database (`todo-demo-e2e-test`); the test reads alice's
+auto-provisioned api-key straight back out of the `api-keys` collection and logs in through the
+real `/ui/login` form — no shortcuts around the actual browser-facing pipeline.
+
+One happy-path lifecycle: log in → create a todo with one nested `subtasks` row → see it in the
+list → edit it (add a second row, remove the first — proving the "DOM-encounter order, not sorted
+by index" rule from §14) → confirm the change → delete it → confirm it's gone. Starts with a clean
+slate (drops the `todos` collection) rather than relying solely on its own delete step for
+cleanup, so a prior interrupted run never leaves the next one with stale data.
+
+Three real bugs surfaced only by driving an actual browser against the actual templates — exactly
+the gap this suite was meant to close, not re-proving business logic the unit tests above already
+cover precisely:
+- A FreeMarker crash on array-row object nodes (`form.ftlh`'s `renderField` tried to render
+  `${field.label}` unconditionally, but an array row's own object node never has one).
+- The synthetic edit-form GET missing the real `GET <item>` operation's own
+  `x-dcentb.accessControl` (§10/§11's fix).
+- A collection response's own undeclared `meta.href` self-link (injected by dcentb regardless of
+  what the schema says) never rendering, because the sibling-link code accidentally reused the
+  schema-driven `x-ui.properties` enumeration instead of falling back to the body's own keys.
+
+A separate, `storageState`-gated Auth0 suite (§8a) remains a follow-up, not yet built: that saved
+browser state is a live credential and must never be committed — add any future
+`*-storage-state.json` file to `.gitignore` before introducing it, and have that suite skip
+cleanly (not fail the build) when the file isn't present locally. The routinely-run suite above
+deliberately only exercises the api-key login path, which needs no such file.
+
+## 18. v2: worked example
+
+`dcentb-todo-demo/src/main/resources/todo-api.openapi.json` now declares `PATCH`/`DELETE` on
+`/todos/{id}` (alongside the existing `POST`/`GET`), a `subtasks` array-of-objects field on `Todo`
+(exercising §14's inlines), and `readOnly: true` on `Todo.properties.meta` (so the create/edit form
+correctly excludes server-controlled fields). `OpenApiSpecSmokeIT` (a `*IT.java`, needing a live
+MongoDB, run via `mvn verify`) confirms the spec still boots a `RequestHandlerProvider` end to end.
 
 ## Issues and risks with this design
 

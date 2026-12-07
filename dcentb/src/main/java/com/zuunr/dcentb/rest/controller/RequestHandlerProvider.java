@@ -8,6 +8,7 @@ import com.zuunr.dcentb.rest.processor.accesscontrol.Auth0UserProvisioner;
 import com.zuunr.dcentb.rest.processor.accesscontrol.JwtSecretProvisioner;
 import com.zuunr.dcentb.rest.requesthandler.basic.MethodNotAllowedRequestHandler;
 import com.zuunr.dcentb.rest.requesthandler.basic.NotFoundRequestHandler;
+import com.zuunr.dcentb.rest.util.CollectionNameProvider;
 import com.zuunr.dcentb.schema.MultiFileOpenApiDocumentAssembler;
 import com.zuunr.dcentb.schema.XDcentbDocumentValidator;
 import com.zuunr.json.JsonArray;
@@ -19,6 +20,8 @@ import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 @Component
 public class RequestHandlerProvider {
@@ -65,6 +68,14 @@ public class RequestHandlerProvider {
         XDcentbDocumentValidator.validate(openApiDocument);
         JsonObject configuredDocument = applyExternalMongoConfig(openApiDocument, mongoDbConfig);
         configuredDocument = applyExternalAuth0Config(configuredDocument, auth0Config);
+        // Synthesized *before* EffectiveOpenApiDoc, unlike withHtmlUiPaths below: "/new"/
+        // "/edit" resolve to the same *real*, already-declared logical collection as the path
+        // they're derived from (EffectiveOpenApiDoc.collectionNameFromPath/CollectionNameProvider
+        // both know to strip that suffix first), so running this first lets EffectiveOpenApiDoc
+        // bake "x-dcentb.mongodb.collection" onto these synthetic GETs too - EditFormRequestHandler
+        // reuses the same generic Mongo-read processors ReadItemRequestHandler does, and those
+        // read that field directly off the operation's own config.
+        configuredDocument = withCrudFormPathsAndActions(configuredDocument);
         JsonObject effectiveDocument = configuredDocument.as(EffectiveOpenApiDoc.class).getJsonValue().getJsonObject();
         // Synthesized *after* EffectiveOpenApiDoc: these are framework pages, not Mongo-backed
         // collections, so they must never go through its per-path "x-dcentb.collections.<name>.
@@ -127,6 +138,134 @@ public class RequestHandlerProvider {
                 .put("/ui/logout", JsonObject.EMPTY.put("post", JsonObject.EMPTY.put("summary", "Log out").jsonValue()));
 
         return document.put("paths", paths.jsonValue());
+    }
+
+    /**
+     * "GET .../new" (an empty create form) for every declared collection path that has a
+     * "post"; "GET .../{id}/edit" (a pre-filled edit form) for every declared item path that
+     * has a "patch" or "put" - derived purely from what the user's own spec already
+     * declares, unlike "/ui"'s fixed literal list (see the full-CRUD-HTML-UI design). Run
+     * *before* {@code EffectiveOpenApiDoc} (unlike {@code withHtmlUiPaths}): these synthetic
+     * GETs resolve to the same real, already-declared logical collection as the path they're
+     * derived from, so letting {@code EffectiveOpenApiDoc} see them too is what bakes
+     * "x-dcentb.mongodb.collection" onto them - needed since {@code EditFormRequestHandler}
+     * reuses the same generic Mongo-read processors {@code ReadItemRequestHandler} does.
+     * <p>
+     * Each synthetic GET also gets the real write operation's own "requestBody" copied onto
+     * it verbatim (so {@code EffectiveXUi}, which runs last, completes its "x-ui.properties"
+     * exactly like any other request-body schema - see {@code FormModelBuilder}), plus a
+     * marker, "x-dcentb-form": "post"|"patch"|"put", naming which method the rendered form
+     * must actually submit as ({@code HtmlViewModelBuilder} has no other way to tell "this GET
+     * renders a form" apart from an ordinary read). The synthetic edit GET also borrows the
+     * real "GET &lt;item&gt;" operation's own "x-dcentb.accessControl" block (see
+     * {@link #formPageOperation}) - needed because {@code EditFormRequestHandler} reuses that
+     * same read pipeline, and {@code PreOperationAccessController} gates purely on the
+     * *operation's own* accessControl, never anything collection-level.
+     * <p>
+     * Also bakes in, per logical collection, which write methods actually exist -
+     * {@code x-dcentb.collections.<name>.availableActions: {"create", "edit", "delete"}} -
+     * the same "resolve once, write it back explicitly" idiom {@link EffectiveOpenApiDoc}
+     * already uses for "dbCollection". This is *not* derivable from a single operation's own
+     * per-operation config later: {@link #setupPathConfigMapper} strips "paths" entirely
+     * before building each operation's config, so "does a PATCH also exist on this
+     * collection" is otherwise invisible from, say, the GET-collection operation's own config
+     * - but "x-dcentb.collections.<name>" survives into every operation's config exactly like
+     * "permissions"/"ui" already do, so writing the flags there is what makes Edit/Delete
+     * button visibility possible at render time. Guarded to only write onto collection names
+     * that already have a real "x-dcentb.collections" entry at this point (every logical
+     * collection the user's own spec declares) - "/ui"/"/ui/login"/etc. don't exist yet (added
+     * by {@code withHtmlUiPaths}, which runs after this), so there's no risk of this loop
+     * synthesizing a bogus "x-dcentb.collections.ui" entry that {@code CollectionsIndexBuilder}'s
+     * dashboard loop would then wrongly list as a real collection.
+     * <p>
+     * Known, deliberate limitation: an item whose id happens to literally be "new" (on a
+     * collection with a "post") or "edit" (as the last path segment) becomes unreachable via
+     * "GET &lt;collection&gt;/new" / ".../{id}/edit" - the literal synthetic path always wins
+     * over the "{id}" wildcard in {@link PathConfigMapper}. Not checked for at startup (unlike
+     * "/ui"'s reserved-path collisions): there's no spec-level declaration to detect, since
+     * this only collides with a *runtime data value*, not something the author wrote.
+     */
+    private static JsonObject withCrudFormPathsAndActions(JsonObject document) {
+        JsonObject paths = document.get("paths", JsonObject.EMPTY).getJsonObject();
+        JsonObject existingCollections = document.get(JsonArray.of(Processor.X_DCENTB, "collections"), JsonObject.EMPTY).getJsonObject();
+        JsonObject newPaths = JsonObject.EMPTY;
+        Map<String, boolean[]> actionsByCollection = new LinkedHashMap<>(); // [create, edit, delete]
+
+        for (String path : paths.keySet()) {
+            JsonObject operations = paths.get(path).getJsonObject();
+            boolean isItemPath = path.matches(".*/\\{[^}]+\\}$");
+            String collectionName = CollectionNameProvider.getCollectionName(JsonObject.EMPTY.put("path", path));
+
+            if (existingCollections.containsKey(collectionName)) {
+                boolean[] actions = actionsByCollection.computeIfAbsent(collectionName, name -> new boolean[3]);
+                actions[0] |= operations.containsKey("post");
+                actions[1] |= operations.containsKey("patch") || operations.containsKey("put");
+                actions[2] |= operations.containsKey("delete");
+            }
+
+            if (!isItemPath && operations.containsKey("post")) {
+                String newItemPath = path + "/new";
+                if (!paths.containsKey(newItemPath)) {
+                    newPaths = newPaths.put(newItemPath, JsonObject.EMPTY
+                            .put("get", formPageOperation("New", operations.get("post").getJsonObject(), "post", null)).jsonValue());
+                }
+            }
+            if (isItemPath && (operations.containsKey("patch") || operations.containsKey("put"))) {
+                String editPath = path + "/edit";
+                if (!paths.containsKey(editPath)) {
+                    String targetMethod = operations.containsKey("patch") ? "patch" : "put";
+                    JsonObject readOperation = operations.get("get", JsonValue.NULL).getJsonObject();
+                    newPaths = newPaths.put(editPath, JsonObject.EMPTY
+                            .put("get", formPageOperation("Edit", operations.get(targetMethod).getJsonObject(), targetMethod, readOperation)).jsonValue());
+                }
+            }
+        }
+
+        JsonObject updatedDocument = document.put("paths", paths.putAll(newPaths).jsonValue());
+        for (Map.Entry<String, boolean[]> entry : actionsByCollection.entrySet()) {
+            boolean[] actions = entry.getValue();
+            JsonObject availableActions = JsonObject.EMPTY
+                    .put("create", actions[0]).put("edit", actions[1]).put("delete", actions[2]);
+            updatedDocument = updatedDocument.put(
+                    JsonArray.of(Processor.X_DCENTB, "collections", entry.getKey(), "availableActions"),
+                    availableActions.jsonValue());
+        }
+        return updatedDocument;
+    }
+
+    /**
+     * "required" is deliberately stripped off the copied requestBody: {@code
+     * OASRequestDeserializer} (reused as part of {@code EditFormRequestHandler}'s read
+     * pipeline) calls into {@code OAS3Deserializer}, which throws a missing-body error for
+     * *any* operation whose requestBody is "required": true and has no body - with no
+     * method-awareness at all, so a bare "GET .../edit" would otherwise 400 on exactly the
+     * requestBody its real PATCH/PUT declares as required. Dropping "required" here is safe:
+     * this copy only exists for rendering a form (EffectiveXUi's "x-ui.properties"
+     * completion, and FormModelBuilder reading it later) - the real POST/PATCH/PUT operation's
+     * own, untouched requestBody still enforces "required" on the actual write.
+     * <p>
+     * "readOperation" (only for the edit path - null for create) is the real "GET &lt;item&gt;"
+     * operation at the same path; its own "x-dcentb.accessControl" is copied onto this
+     * synthetic GET verbatim, since {@code EditFormRequestHandler} reuses that exact read
+     * pipeline and {@code PreOperationAccessController}/{@code RequestAccessController}/
+     * {@code CurrentStateAccessController} all gate purely on *this operation's own*
+     * "x-dcentb.accessControl.permissionSchemas" - without this copy every permission would be
+     * denied on the synthetic GET regardless of {@code FormAccessController}'s own coarse
+     * check already having approved the caller.
+     */
+    private static JsonValue formPageOperation(String summary, JsonObject targetOperation, String targetMethod, JsonObject readOperation) {
+        JsonObject operation = JsonObject.EMPTY.put("summary", summary).put("x-dcentb-form", targetMethod);
+        JsonObject requestBody = targetOperation.get("requestBody", JsonValue.NULL).getJsonObject();
+        if (requestBody != null) {
+            operation = operation.put("requestBody", requestBody.remove("required").jsonValue());
+        }
+        if (readOperation != null) {
+            JsonValue accessControl = readOperation.get(JsonArray.of(Processor.X_DCENTB, "accessControl"));
+            if (accessControl != null) {
+                operation = operation.put(JsonArray.of(Processor.X_DCENTB, "accessControl"), accessControl);
+            }
+        }
+        return operation.jsonValue();
     }
 
     /**

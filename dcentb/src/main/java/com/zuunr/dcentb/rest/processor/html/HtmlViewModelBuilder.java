@@ -1,10 +1,12 @@
 package com.zuunr.dcentb.rest.processor.html;
 
+import com.zuunr.dcentb.rest.html.CollectionVisibility;
 import com.zuunr.dcentb.rest.html.DisplayNameResolver;
 import com.zuunr.dcentb.rest.html.Headers;
 import com.zuunr.dcentb.rest.html.QueryString;
 import com.zuunr.dcentb.rest.html.RenderTreeBuilder;
 import com.zuunr.dcentb.rest.html.SchemaRef;
+import com.zuunr.dcentb.rest.util.CollectionNameProvider;
 import com.zuunr.json.JsonArray;
 import com.zuunr.json.JsonObject;
 import com.zuunr.json.JsonValue;
@@ -29,18 +31,32 @@ import java.util.List;
  * Output shape:
  * <pre>
  * {
- *   "viewType": "item" | "collection" | "error",
+ *   "viewType": "item" | "collection" | "form" | "redirect" | "error",
  *   "pageTitle": "...",
  *   "isHtmx": true,
- *   "root": &lt;node&gt;,                                    // viewType "item" (includes the dashboard)
+ *   "root": &lt;node&gt;, "selfHref", "availableActions": {"create","edit","delete"},  // viewType "item" (includes the dashboard)
  *   "columns": [{"name", "label"}, ...], "rows": [[&lt;node&gt;, ...], ...],
- *   "rowHrefs": ["/todos/123", null, ...], "pagination": {"prevHref", "nextHref"},  // viewType "collection"
+ *   "rowHrefs": ["/todos/123", null, ...], "extraNode": &lt;node&gt;|null,
+ *   "availableActions", "collectionPath",                                     // viewType "collection"
+ *   "formMethod", "formAction", "fields": [...], "generalErrors": [...],       // viewType "form"
+ *   "location": "...",                                                        // viewType "redirect"
  *   "errorTitle": "...", "errorNode": &lt;node&gt;              // viewType "error"
  * }
  * </pre>
  * Every node has the uniform shape RenderTreeBuilder produces -
  * {@code {"type", "label", "value", "children", "isHref"}} - for templates/html-ui/value.ftlh's
- * one recursive macro to walk generically, regardless of which resource it came from.
+ * one recursive macro to walk generically, regardless of which resource it came from. "fields"
+ * (viewType "form") has FormModelBuilder's own recursive shape instead - see its own Javadoc -
+ * walked by form.ftlh's own recursive macro.
+ * <p>
+ * Full CRUD extension (the full-CRUD-HTML-UI design): the write methods (POST/PUT/PATCH/
+ * DELETE) now produce two more outcomes on top of the original read-only ones - a 2xx becomes
+ * "redirect" (HtmlRenderingProcessor turns this into an HX-Redirect response, never an actual
+ * rendered page), and a 4xx *on an operation with a requestBody* re-renders the same form with
+ * whatever was submitted plus inline errors, instead of the generic error page. "GET .../new"/
+ * ".../{id}/edit" (tagged with the synthetic "x-dcentb-form" marker - see
+ * RequestHandlerProvider#withCrudFormPathsAndActions) render that same "form" viewType from
+ * scratch (blank, or pre-filled from the current item).
  */
 public final class HtmlViewModelBuilder {
 
@@ -55,6 +71,19 @@ public final class HtmlViewModelBuilder {
         JsonObject componentSchemas = rawModel.get("components", JsonObject.EMPTY).getJsonObject()
                 .get("schemas", JsonObject.EMPTY).getJsonObject();
         boolean isHtmx = Headers.first(requestHeaders, "hx-request") != null;
+        String method = rawModel.get("method", JsonValue.NULL).getString();
+        JsonValue formTargetMethod = rawModel.get(JsonArray.of("operation", "x-dcentb-form"));
+        JsonValue requestBodySchema = rawModel.get(JsonArray.of("operation", "requestBody", "content", "application/json", "schema"));
+
+        if (formTargetMethod != null && !formTargetMethod.isNull() && status == 200) {
+            return formPageModel(rawModel, requestBodySchema, componentSchemas, response.get("body"), requestHeaders, isHtmx, formTargetMethod.getString());
+        }
+        if (isMutatingMethod(method) && status >= 200 && status < 300) {
+            return redirectModel(rawModel, method, response, isHtmx);
+        }
+        if (isMutatingMethod(method) && status >= 400 && status < 500 && requestBodySchema != null) {
+            return formReRenderModel(rawModel, requestBodySchema, componentSchemas, request, response, requestHeaders, isHtmx);
+        }
 
         if (status == 403) {
             return errorModel(isHtmx, "Forbidden", "You don't have permission to view this.");
@@ -74,11 +103,116 @@ public final class HtmlViewModelBuilder {
         JsonValue itemsValue = bodyObject == null ? null : bodyObject.get("items");
 
         if (itemsValue != null && itemsValue.isJsonArray()) {
-            return collectionModel(itemsValue.getJsonArray(), schema, componentSchemas, requestHeaders, request, isHtmx, pageTitle);
+            return collectionModel(rawModel, itemsValue.getJsonArray(), bodyObject, schema, componentSchemas, requestHeaders, isHtmx, pageTitle);
         }
 
         JsonObject rootNode = RenderTreeBuilder.buildNode(body, schema, null, componentSchemas, requestHeaders);
-        return JsonObject.EMPTY.put("viewType", "item").put("isHtmx", isHtmx).put("pageTitle", pageTitle).put("root", rootNode);
+        String selfHref = bodyObject == null ? null : bodyObject.get(JsonArray.of("meta", "href"), JsonValue.NULL).getString();
+        return JsonObject.EMPTY.put("viewType", "item").put("isHtmx", isHtmx).put("pageTitle", pageTitle).put("root", rootNode)
+                .put("availableActions", availableActionsFor(rawModel))
+                .put("selfHref", selfHref == null ? JsonValue.NULL : JsonValue.of(selfHref));
+    }
+
+    /**
+     * The coarse "should an Add/Edit/Delete affordance even be offered" check shown on the
+     * collection/item views - structural existence (does the collection even declare that
+     * write method - "x-dcentb.collections.&lt;name&gt;.availableActions", baked in by
+     * {@code RequestHandlerProvider#withCrudFormPathsAndActions}) *and* the same coarse,
+     * best-effort permission check the dashboard and the form handlers themselves already use
+     * ({@link CollectionVisibility}) - a caller who can't even see this collection on the
+     * dashboard shouldn't see Edit/Delete buttons for it either, even though clicking one
+     * through would just 403 harmlessly either way.
+     */
+    private static JsonObject availableActionsFor(JsonObject rawModel) {
+        String collectionName = CollectionNameProvider.getCollectionName(rawModel);
+        JsonObject collectionConfig = rawModel.get(JsonArray.of("x-dcentb", "collections", collectionName), JsonObject.EMPTY).getJsonObject();
+        JsonObject structural = collectionConfig.get("availableActions", JsonObject.EMPTY).getJsonObject();
+
+        JsonValue authenticatedUser = rawModel.get("authenticatedUser");
+        JsonArray callerPermissions = authenticatedUser == null ? null : authenticatedUser.get("permissions", JsonArray.EMPTY).getJsonArray();
+        boolean visible = CollectionVisibility.isVisibleTo(callerPermissions, collectionConfig);
+
+        return JsonObject.EMPTY
+                .put("create", visible && structural.get("create", JsonValue.FALSE).getBoolean())
+                .put("edit", visible && structural.get("edit", JsonValue.FALSE).getBoolean())
+                .put("delete", visible && structural.get("delete", JsonValue.FALSE).getBoolean());
+    }
+
+    private static boolean isMutatingMethod(String method) {
+        return "post".equals(method) || "put".equals(method) || "patch".equals(method) || "delete".equals(method);
+    }
+
+    /** "GET .../new" (blank) or "GET .../{id}/edit" (pre-filled from the just-read current item). */
+    private static JsonObject formPageModel(JsonObject rawModel, JsonValue requestBodySchema, JsonObject componentSchemas,
+                                             JsonValue currentValue, JsonObject requestHeaders, boolean isHtmx, String formMethod) {
+        String pageTitle = rawModel.get(JsonArray.of("operation", "summary"), JsonValue.of("Form")).getString();
+        JsonObject formModel = FormModelBuilder.build(requestBodySchema, componentSchemas, currentValue, null, requestHeaders);
+        return JsonObject.EMPTY
+                .put("viewType", "form")
+                .put("isHtmx", isHtmx)
+                .put("pageTitle", pageTitle)
+                .put("formMethod", formMethod)
+                .put("formAction", formActionFor(rawModel))
+                .put("fields", formModel.get("fields"))
+                .put("generalErrors", formModel.get("generalErrors"));
+    }
+
+    /** A failed POST/PUT/PATCH re-renders the same form - pre-filled from what was actually submitted, with inline errors. */
+    private static JsonObject formReRenderModel(JsonObject rawModel, JsonValue requestBodySchema, JsonObject componentSchemas,
+                                                 JsonObject request, JsonObject response, JsonObject requestHeaders, boolean isHtmx) {
+        String pageTitle = rawModel.get(JsonArray.of("operation", "summary"), JsonValue.of("Form")).getString();
+        JsonValue submittedValue = request.get("body");
+        JsonObject errorsEnvelope = response.get("body", JsonObject.EMPTY).getJsonObject();
+        JsonObject formModel = FormModelBuilder.build(requestBodySchema, componentSchemas, submittedValue, errorsEnvelope, requestHeaders);
+        String method = rawModel.get("method", JsonValue.NULL).getString();
+        String action = QueryString.pathOf(request.get("uri", JsonValue.NULL).getString());
+        return JsonObject.EMPTY
+                .put("viewType", "form")
+                .put("isHtmx", isHtmx)
+                .put("pageTitle", pageTitle)
+                .put("formMethod", method)
+                .put("formAction", action)
+                .put("fields", formModel.get("fields"))
+                .put("generalErrors", formModel.get("generalErrors"));
+    }
+
+    /** The real submission target: the actual incoming request's own URI (so "{id}" is a real value), minus the synthetic "/new"/"/edit" suffix. */
+    private static String formActionFor(JsonObject rawModel) {
+        JsonObject request = rawModel.get("request", JsonObject.EMPTY).getJsonObject();
+        String path = QueryString.pathOf(request.get("uri", JsonValue.NULL).getString());
+        if (path.endsWith("/edit")) {
+            return path.substring(0, path.length() - "/edit".length());
+        }
+        if (path.endsWith("/new")) {
+            return path.substring(0, path.length() - "/new".length());
+        }
+        return path;
+    }
+
+    /**
+     * A successful write never renders a page - HtmlRenderingProcessor turns this "redirect"
+     * viewType into an HX-Redirect response instead (htmx would otherwise try to swap a real
+     * 3xx's target in as a fragment - see the full-CRUD-HTML-UI design, section 6). DELETE has
+     * no body to read a "meta.href" from, so its destination is the collection path itself -
+     * the operation's own declared path with its trailing "{id}" segment stripped.
+     */
+    private static JsonObject redirectModel(JsonObject rawModel, String method, JsonObject response, boolean isHtmx) {
+        String location;
+        if ("delete".equals(method)) {
+            location = collectionPathFor(rawModel);
+        } else {
+            JsonObject body = response.get("body", JsonObject.EMPTY).getJsonObject();
+            location = body.get(JsonArray.of("meta", "href"), JsonValue.NULL).getString();
+            if (location == null) {
+                location = collectionPathFor(rawModel);
+            }
+        }
+        return JsonObject.EMPTY.put("viewType", "redirect").put("isHtmx", isHtmx).put("location", location);
+    }
+
+    private static String collectionPathFor(JsonObject rawModel) {
+        String path = rawModel.get("path", JsonValue.of("/")).getString();
+        return path.replaceFirst("/\\{[^}]+}$", "");
     }
 
     private static JsonObject errorModel(boolean isHtmx, String errorTitle, String errorMessage) {
@@ -87,8 +221,8 @@ public final class HtmlViewModelBuilder {
                 .put("errorTitle", errorTitle).put("errorNode", messageNode);
     }
 
-    private static JsonObject collectionModel(JsonArray items, JsonValue collectionSchema, JsonObject componentSchemas,
-                                                JsonObject requestHeaders, JsonObject request, boolean isHtmx, String pageTitle) {
+    private static JsonObject collectionModel(JsonObject rawModel, JsonArray items, JsonObject bodyObject, JsonValue collectionSchema, JsonObject componentSchemas,
+                                                JsonObject requestHeaders, boolean isHtmx, String pageTitle) {
         JsonValue itemSchema = itemSchemaOf(collectionSchema, componentSchemas);
         JsonObject resolvedItemSchema = SchemaRef.resolve(itemSchema, componentSchemas);
         JsonArray xUiProperties = resolvedItemSchema == null ? null
@@ -128,6 +262,23 @@ public final class HtmlViewModelBuilder {
             rows = rows.add(row);
         }
 
+        // Every other top-level property of the response (next/best/contacts/... - any
+        // "href"-shaped link, anywhere, is already rendered generically by RenderTreeBuilder)
+        // rendered alongside the table - see the full-CRUD-HTML-UI design, section 7. No
+        // client-side pagination heuristic any more: a collection with no such link in its own
+        // response simply shows none, which is the correct, expected result, not a gap.
+        // Deliberately *no* schema passed here (unlike every other buildNode call in this
+        // file): these are exactly the properties the collection's own response schema never
+        // declared - dcentb injects a top-level "meta.href" self-link onto every collection
+        // response regardless of what the author's schema says - so resolving against
+        // "x-ui.properties" would only ever see the schema's own declared names (here, just
+        // "items") and silently render nothing. RenderTreeBuilder's schema-less fallback (the
+        // body's own key order, raw keys as labels) is exactly what's needed for "whatever
+        // extra thing the server actually put in the response."
+        JsonObject siblingProperties = bodyObject.remove("items");
+        JsonObject extraNode = siblingProperties.isEmpty() ? null
+                : RenderTreeBuilder.buildNode(siblingProperties.jsonValue(), null, null, componentSchemas, requestHeaders);
+
         return JsonObject.EMPTY
                 .put("viewType", "collection")
                 .put("isHtmx", isHtmx)
@@ -135,7 +286,9 @@ public final class HtmlViewModelBuilder {
                 .put("columns", columns)
                 .put("rows", rows)
                 .put("rowHrefs", rowHrefs)
-                .put("pagination", paginationModel(request, items.size()));
+                .put("extraNode", extraNode == null ? JsonValue.NULL : extraNode.jsonValue())
+                .put("availableActions", availableActionsFor(rawModel))
+                .put("collectionPath", collectionPathFor(rawModel));
     }
 
     /** "properties.items.items" - the array property named "items", then its own "items" (array-element) schema. */
@@ -146,45 +299,5 @@ public final class HtmlViewModelBuilder {
 
     private static JsonValue responseSchemaFor(JsonObject rawModel, int status) {
         return rawModel.get(JsonArray.of("operation", "responses", String.valueOf(status), "content", "application/json", "schema"));
-    }
-
-    /** "Next"/"Prev" only when the request named an explicit limit - see design doc section 6. */
-    private static JsonObject paginationModel(JsonObject request, int itemCount) {
-        String uri = request.get("uri", JsonValue.NULL).getString();
-        if (uri == null) {
-            return JsonObject.EMPTY;
-        }
-        String path = QueryString.pathOf(uri);
-        JsonObject queryParams = QueryString.parse(uri);
-
-        String limitParam = queryParams.get("limit", JsonValue.NULL).getString();
-        if (limitParam == null) {
-            return JsonObject.EMPTY;
-        }
-        int limit;
-        try {
-            limit = Integer.parseInt(limitParam);
-        } catch (NumberFormatException e) {
-            return JsonObject.EMPTY;
-        }
-        int offset = 0;
-        String offsetParam = queryParams.get("offset", JsonValue.NULL).getString();
-        if (offsetParam != null) {
-            try {
-                offset = Integer.parseInt(offsetParam);
-            } catch (NumberFormatException e) {
-                offset = 0;
-            }
-        }
-
-        JsonObject pagination = JsonObject.EMPTY;
-        if (offset > 0) {
-            int prevOffset = Math.max(0, offset - limit);
-            pagination = pagination.put("prevHref", path + "?limit=" + limit + "&offset=" + prevOffset);
-        }
-        if (itemCount == limit) {
-            pagination = pagination.put("nextHref", path + "?limit=" + limit + "&offset=" + (offset + limit));
-        }
-        return pagination;
     }
 }

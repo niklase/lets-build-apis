@@ -173,6 +173,88 @@
             }
           }
         }
+      },
+      "patch": {
+        "summary": "Edit a todo item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Todo"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Todo"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "Conflict"
+          }
+        },
+        "x-dcentb": {
+          "accessControl": {
+            "permissionSchemas": {
+              "user": {
+                "requestSchema": {},
+                "responseSchema": true
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete a todo item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "x-dcentb": {
+          "accessControl": {
+            "permissionSchemas": {
+              "user": {
+                "requestSchema": {},
+                "responseSchema": true
+              }
+            }
+          }
+        }
       }
     }
   },
@@ -202,8 +284,30 @@
             "type": "boolean",
             "example": false
           },
+          "subtasks": {
+            "type": "array",
+            "x-ui": {
+              "properties": [
+                {"name": "title", "displayName": {"en_US": "Title", "sv_SE": "Titel"}},
+                {"name": "done", "displayName": {"en_US": "Done", "sv_SE": "Klar"}}
+              ]
+            },
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "done": {
+                  "type": "boolean"
+                }
+              },
+              "required": ["title"]
+            }
+          },
           "meta": {
-            "$ref": "#/components/schemas/Meta"
+            "$ref": "#/components/schemas/Meta",
+            "readOnly": true
           }
         },
         "required": ["title"]
