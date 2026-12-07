@@ -11,12 +11,13 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 
 /**
- * Reads the "Auth0Session" security scheme plus the "x-dcentb.auth0" deployment config
- * (clientSecret, redirectUri - see RequestHandlerProvider.applyExternalAuth0Config) and
- * resolves the Auth0 tenant's authorization/token endpoints via OIDC discovery - see
- * dcentb/docs/auth0-browser-login-tutorial.md.
+ * Reads a given named "openIdConnect" security scheme plus its "x-dcentb.oidc.&lt;name&gt;"
+ * deployment config (clientSecret, redirectUri - see
+ * RequestHandlerProvider.applyExternalOidcSchemes) and resolves the issuer's authorization/token
+ * endpoints via OIDC discovery - see dcentb/docs/oidc-providers-tutorial.md. One instance per
+ * browser-login scheme, so several OIDC providers can offer browser login side by side.
  */
-public class Auth0BrowserLoginConfig {
+public class OidcBrowserLoginConfig {
 
     private final String authorizationEndpoint;
     private final String tokenEndpoint;
@@ -24,28 +25,30 @@ public class Auth0BrowserLoginConfig {
     private final String clientSecret;
     private final String redirectUri;
 
-    public Auth0BrowserLoginConfig(JsonValue config) {
+    public OidcBrowserLoginConfig(JsonValue config, String schemeName) {
         JsonObject fullConfig = config.getJsonObject();
         JsonObject scheme = fullConfig.get("components", JsonObject.EMPTY).getJsonObject()
                 .get("securitySchemes", JsonObject.EMPTY).getJsonObject()
-                .get("Auth0Session", JsonObject.EMPTY).getJsonObject();
+                .get(schemeName, JsonObject.EMPTY).getJsonObject();
 
         String discoveryUrl = scheme.get("openIdConnectUrl", JsonValue.NULL).getString();
         if (discoveryUrl == null) {
-            throw new IllegalStateException("No 'Auth0Session' openIdConnect security scheme declared");
+            throw new IllegalStateException("No '" + schemeName + "' openIdConnect security scheme declared");
         }
         JsonObject discoveryDocument = fetchDiscoveryDocument(discoveryUrl);
         this.authorizationEndpoint = discoveryDocument.get("authorization_endpoint").getString();
         this.tokenEndpoint = discoveryDocument.get("token_endpoint").getString();
         this.clientId = scheme.get("x-dcentb", JsonObject.EMPTY).getJsonObject().get("audience", JsonValue.NULL).getString();
 
-        JsonObject auth0Deployment = fullConfig.get("x-dcentb", JsonObject.EMPTY).getJsonObject().get("auth0", JsonObject.EMPTY).getJsonObject();
-        this.clientSecret = auth0Deployment.get("clientSecret", JsonValue.NULL).getString();
-        this.redirectUri = auth0Deployment.get("redirectUri", JsonValue.NULL).getString();
+        JsonObject oidcDeployment = fullConfig.get("x-dcentb", JsonObject.EMPTY).getJsonObject()
+                .get("oidc", JsonObject.EMPTY).getJsonObject()
+                .get(schemeName, JsonObject.EMPTY).getJsonObject();
+        this.clientSecret = oidcDeployment.get("clientSecret", JsonValue.NULL).getString();
+        this.redirectUri = oidcDeployment.get("redirectUri", JsonValue.NULL).getString();
 
         if (clientId == null || clientSecret == null || clientSecret.isEmpty() || redirectUri == null) {
-            throw new IllegalStateException("Auth0 browser login requires the 'Auth0Session' scheme's audience "
-                    + "(client ID) plus dcentb.auth0.client-secret and dcentb.auth0.redirect-uri to be configured");
+            throw new IllegalStateException("OIDC browser login for '" + schemeName + "' requires its scheme's "
+                    + "audience (client ID) plus x-dcentb.oidc." + schemeName + ".clientSecret/.redirectUri to be configured");
         }
     }
 

@@ -45,28 +45,31 @@ import java.util.concurrent.TimeUnit;
  * standards-compliant issuer (Auth0, Okta, Google Identity Platform, ...) without
  * provider-specific code.
  *
- * Configure as a security scheme:
+ * Configure as a security scheme (one entry per issuer/audience combination - see
+ * RequestHandlerProvider.applyExternalOidcSchemes for how several of these can be configured
+ * side by side, e.g. an Auth0 browser-login scheme alongside an Entra On-Behalf-Of resource
+ * scheme):
  *   components:
  *     securitySchemes:
- *       Auth0:
+ *       SomeOidcScheme:
  *         type: openIdConnect
- *         openIdConnectUrl: "https://{tenant}.auth0.com/.well-known/openid-configuration"
+ *         openIdConnectUrl: "https://{issuer}/.well-known/openid-configuration"
  *         x-dcentb:
  *           audience: "{expected-aud-claim}"   # optional; validated if present
  *           userProvisioning:                  # optional; see "User provisioning" below
- *             collection: "auth0-users"
- *             claim: "email"
+ *             collection: "oidc-users"
+ *             claim: "email"                   # or "oid" for an Entra access token, etc.
  *
  * User provisioning: a verified JWT only proves *identity* (whatever claims the issuer put in
  * it), not this app's own permissions/userId - those come from dcentb's own data, not a
  * third-party issuer's claims. When "userProvisioning" is configured, "authenticatedUser" is
- * looked up by the given claim (default "email") against a Mongo collection (default
- * "auth0-users"), and that document - not the raw token claims - becomes "authenticatedUser",
- * the same way ApiKeyAuthenticator's "authenticatedUser" is the matched api-keys document, not
- * the api-key string itself. See Auth0UserProvisioner for how that collection gets populated,
- * and dcentb/docs/auth0-browser-login-tutorial.md for the full picture. Without
- * "userProvisioning" configured, behavior is unchanged: "authenticatedUser" is the raw token
- * claims, as already relied on by the machine-to-machine "Auth0" scheme.
+ * looked up by the given claim (default "email") against the configured Mongo collection, and
+ * that document - not the raw token claims - becomes "authenticatedUser", the same way
+ * ApiKeyAuthenticator's "authenticatedUser" is the matched api-keys document, not the api-key
+ * string itself. See OidcUserProvisioner for how that collection gets populated, and
+ * dcentb/docs/oidc-providers-tutorial.md for the full picture. Without "userProvisioning"
+ * configured, behavior is unchanged: "authenticatedUser" is the raw token claims, as already
+ * relied on by a plain machine-to-machine scheme.
  */
 public class JwtAuthenticator extends Processor {
 
@@ -153,10 +156,10 @@ public class JwtAuthenticator extends Processor {
          * non-header-capable navigation - mirrors ApiKeyAuthenticator's cookie fallback (see
          * html-ui-rendering-design.md section 8). Only ever consulted when no Authorization
          * header is present AND the request negotiated HTML, so JSON/API behavior - including
-         * the "Auth0" machine-to-machine scheme's own Bearer-header checks - is unchanged. A
-         * cookie-carried Auth0 ID token has a different "aud" than that scheme expects, so it
+         * any machine-to-machine scheme's own Bearer-header checks - is unchanged. A
+         * cookie-carried ID token has a different "aud" than such a scheme expects, so it
          * simply fails this scheme's own audience check and AuthenticationProcessor moves on to
-         * try "Auth0Session" (or any other declared alternative) next.
+         * try the matching browser-login scheme (or any other declared alternative) next.
          */
         if ((token == null || token.isEmpty()) && ContentNegotiation.wantsHtml(requestHeaders)) {
             String cookieValue = CookieHeaderParser.parse(requestHeaders).get(SessionCookie.NAME, JsonValue.NULL).getString();
@@ -190,7 +193,7 @@ public class JwtAuthenticator extends Processor {
             // Deliberately logged, not returned to the caller: the client only ever sees the
             // generic "Invalid bearer token" below, but without this, a misconfigured audience/
             // issuer/clock-skew problem was completely invisible server-side too - see
-            // dcentb/docs/auth0-browser-login-tutorial.md "Troubleshooting".
+            // dcentb/docs/oidc-providers-tutorial.md "Troubleshooting".
             LOGGER.warn("JWT verification failed (expected issuer={}, expected audience={}): {}", issuer, audience, e.getMessage());
             return requestContext.put(RESPONSE, BearerTokenExtractor.invalidBearerTokenResponse(requestContext));
         }

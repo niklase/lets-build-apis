@@ -34,13 +34,9 @@ public class DcentbAutoConfiguration {
             @Value("${dcentb.openapi.file}") Resource resource,
             @Value("${dcentb.mongodb.connection:mongodb://admin:adminpassword@localhost:27017/?authSource=admin}") String mongodbConnectionString,
             @Value("${dcentb.mongodb.db:}") String databaseName,
-            @Value("${dcentb.auth0.open-id-connect-url:}") String auth0OpenIdConnectUrl,
-            @Value("${dcentb.auth0.client-id:}") String auth0ClientId,
-            @Value("${dcentb.auth0.client-secret:}") String auth0ClientSecret,
-            @Value("${dcentb.auth0.redirect-uri:http://localhost:8080/ui/callback}") String auth0RedirectUri
+            @Value("${dcentb.oidc.schemes-json:[]}") String oidcSchemesJson
     ) throws IOException {
-        return new RequestHandlerProvider(resource, mongodbConnectionString, databaseName,
-                auth0OpenIdConnectUrl, auth0ClientId, auth0ClientSecret, auth0RedirectUri);
+        return new RequestHandlerProvider(resource, mongodbConnectionString, databaseName, oidcSchemesJson);
     }
 
     @Bean

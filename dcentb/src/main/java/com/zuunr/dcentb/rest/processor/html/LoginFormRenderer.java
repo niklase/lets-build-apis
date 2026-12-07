@@ -18,10 +18,12 @@ import com.zuunr.json.JsonValue;
  */
 public class LoginFormRenderer extends Processor {
 
+    private final JsonArray oidcBrowserLoginSchemes;
     private FreemarkerRenderer renderer;
 
     public LoginFormRenderer(JsonValue config) {
         super(config);
+        this.oidcBrowserLoginSchemes = config.getJsonObject().get(JsonArray.of(X_DCENTB, "oidc", "browserLoginSchemes"), JsonArray.EMPTY).getJsonArray();
     }
 
     /** Test-only seam: skips the Spring-context lookup renderer() would otherwise do on first use. */
@@ -36,7 +38,9 @@ public class LoginFormRenderer extends Processor {
         String next = NextParam.fromUri(request.get("uri", JsonValue.NULL).getString());
         String safeNext = NextParam.isSafeRedirectTarget(next) ? next : "/ui";
 
-        String html = renderer().render("login.ftlh", JsonObject.EMPTY.put("next", safeNext));
+        String html = renderer().render("login.ftlh", JsonObject.EMPTY
+                .put("next", safeNext)
+                .put("oidcBrowserLoginSchemes", oidcBrowserLoginSchemes.jsonValue()));
 
         return requestContext
                 .put(UNRESTRICTED_ACCESS, true)

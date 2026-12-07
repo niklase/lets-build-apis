@@ -101,6 +101,17 @@
           "audience": "https://api201.com"
         }
       },
+      "EntraOBO": {
+        "openIdConnectUrl": "https://login.microsoftonline.com/d7ab9c65-82f9-483d-96bb-43098b26dd3e/v2.0/.well-known/openid-configuration",
+        "type": "openIdConnect",
+        "x-dcentb": {
+          "audience": "api://9b29509f-ddb2-4b8f-9148-bea05a70c00a",
+          "userProvisioning": {
+            "collection": "oidc-users",
+            "claim": "oid"
+          }
+        }
+      },
       "SelfIssuedJwt": {
         "bearerFormat": "JWT",
         "scheme": "bearer",
@@ -163,7 +174,7 @@
         "userId": "admin-a1"
       }
     ],
-    "auth0UserGeneration": [],
+    "oidcUserGeneration": [],
     "asyncProcessing": {
       "streamId": "default"
     },

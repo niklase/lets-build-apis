@@ -14,14 +14,14 @@ import java.nio.charset.StandardCharsets;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 
 /**
- * Regression test for a real bug: constructing Auth0CallbackProcessor for an "Auth0Session"
- * scheme that configures "userProvisioning" used to NPE deep inside MongoJsonDB's constructor.
+ * Regression test for a real bug: constructing OidcCallbackProcessor for a scheme that
+ * configures "userProvisioning" used to NPE deep inside MongoJsonDB's constructor.
  * JwtAuthenticator's Mongo-backed lookup only gets wired up when "x-dcentb.mongodb" is present
  * on the exact JsonValue it's built from - every other JwtAuthenticator instance gets that via
- * AuthenticationProcessor.buildAuthenticator, but Auth0CallbackProcessor builds its own directly
+ * AuthenticationProcessor.buildAuthenticator, but OidcCallbackProcessor builds its own directly
  * from the bare security-scheme object, so it has to merge that in itself too.
  */
-class Auth0CallbackProcessorTest {
+class OidcCallbackProcessorTest {
 
     private HttpServer discoveryServer;
 
@@ -47,24 +47,26 @@ class Auth0CallbackProcessorTest {
         discoveryServer.start();
 
         JsonValue config = JsonObject.EMPTY
+                .put("path", "/ui/callback/Auth0Session")
                 .put("components", JsonObject.EMPTY.put("securitySchemes", JsonObject.EMPTY.put("Auth0Session", JsonObject.EMPTY
                         .put("type", "openIdConnect")
                         .put("openIdConnectUrl", issuer + "/.well-known/openid-configuration")
                         .put("x-dcentb", JsonObject.EMPTY
                                 .put("audience", "test-client-id")
                                 .put("userProvisioning", JsonObject.EMPTY
-                                        .put("collection", "auth0-users-test")
+                                        .put("collection", "oidc-users-test")
                                         .put("claim", "email"))))))
                 .put("x-dcentb", JsonObject.EMPTY
                         .put("mongodb", JsonObject.EMPTY
                                 .put("connection", "mongodb://admin:adminpassword@localhost:27017/?authSource=admin")
                                 .put("db", "dcentb-test"))
-                        .put("auth0", JsonObject.EMPTY
-                                .put("clientSecret", "test-secret")
-                                .put("redirectUri", "http://localhost:8080/ui/callback")))
+                        .put("oidc", JsonObject.EMPTY
+                                .put("Auth0Session", JsonObject.EMPTY
+                                        .put("clientSecret", "test-secret")
+                                        .put("redirectUri", "http://localhost:8080/ui/callback/Auth0Session"))))
                 .jsonValue();
 
-        assertDoesNotThrow(() -> new Auth0CallbackProcessor(config));
+        assertDoesNotThrow(() -> new OidcCallbackProcessor(config));
     }
 
     private void serveJson(String path, String body) {

@@ -271,28 +271,36 @@ forever, since logging in again doesn't grant a permission that was never there.
   need to lean on the same property, so it's worth keeping that constraint intact rather than
   loosening it later without re-examining this.
 
-## 8a. Auth0 (Google) browser login — added after v1, documented here
+## 8a. OIDC browser login (Auth0, Entra, ...) — added after v1, documented here
 
 A second, OIDC-based login path alongside §8's cookie/api-key form, for deployments that
-configure `dcentb.auth0.*` properties (`RequestHandlerProvider`'s `applyExternalAuth0Config`) —
-entirely opt-in: the `Auth0Session` security scheme, and everything below, only exists in the
-effective document when `openIdConnectUrl`/`clientId`/`clientSecret` are all non-blank, so a
-deployment that never configures Auth0 is completely unaffected.
+configure one or more entries in `dcentb.oidc.schemes-json` (`RequestHandlerProvider`'s
+`applyExternalOidcSchemes`) — entirely opt-in: a given scheme, and the two routes below, only
+exist in the effective document for an entry whose `openIdConnectUrl`/`clientId`/`clientSecret`
+are all non-blank, so a deployment that configures none of them is completely unaffected. The
+mechanism supports any number of OIDC schemes side by side (see
+`docs/oidc-providers-tutorial.md` §1-2 for why this is a list keyed by security scheme, not a
+single hardcoded provider) — only schemes with `"browserLogin": true` get the two routes below;
+a plain resource-validation scheme (e.g. an Entra On-Behalf-Of caller's access tokens) gets
+neither and needs no browser login at all.
 
-- Two more synthetic, unauthenticated paths (added by `withHtmlUiPaths` alongside `/ui/login`):
-  `GET /ui/login/auth0` (`Auth0LoginRedirectRequestHandler`/`Auth0LoginRedirectProcessor` — starts
-  the OIDC redirect to Auth0/Google) and `GET /ui/callback` (`Auth0CallbackRequestHandler`/
-  `Auth0CallbackProcessor` — the OIDC redirect target, verifies the ID token and sets the same
-  `dcentb-html-session` cookie §8 already uses).
+- Two more synthetic, unauthenticated paths per browser-login scheme (added by `withHtmlUiPaths`
+  alongside `/ui/login`): `GET /ui/login/<scheme>` (`OidcLoginRedirectRequestHandler`/
+  `OidcLoginRedirectProcessor` — starts the OIDC redirect to that scheme's own login page) and
+  `GET /ui/callback/<scheme>` (`OidcCallbackRequestHandler`/`OidcCallbackProcessor` — the OIDC
+  redirect target, verifies the ID token and sets the same `dcentb-html-session` cookie §8
+  already uses).
 - Identity, not permissions: a verified ID token only proves *who* the caller is. Permissions come
-  from a separate `x-dcentb.auth0UserGeneration`-provisioned `auth0-users` collection, looked up by
-  the token's `email` claim (`Auth0UserProvisioner`) — the same `authenticatedUser.permissions`
-  shape either login path ultimately produces, so every permission check elsewhere in this design
-  (§2 step 3, the full-CRUD §11 `FormAccessController`/`CollectionVisibility`) works identically
-  regardless of which login path a given browser session took.
-- `login.ftlh` gets one more button ("Log in with Auth0") alongside the existing api-key form —
-  both remain available simultaneously; Auth0 is additive, not a replacement.
-- See `docs/auth0-browser-login-tutorial.md` for the operator-facing setup walkthrough (secrets,
+  from a separate `x-dcentb.oidcUserGeneration`-provisioned `oidc-users` collection, looked up by
+  whichever claim a given scheme's `userProvisioning.claim` names (`OidcUserProvisioner`) — the
+  same `authenticatedUser.permissions` shape either login path ultimately produces, so every
+  permission check elsewhere in this design (§2 step 3, the full-CRUD §11
+  `FormAccessController`/`CollectionVisibility`) works identically regardless of which login path
+  a given browser session took.
+- `login.ftlh` gets one "Log in with `<scheme>`" button per configured browser-login scheme,
+  alongside the existing api-key form — all remain available simultaneously; OIDC login is
+  additive, not a replacement.
+- See `docs/oidc-providers-tutorial.md` for the operator-facing setup walkthrough (secrets,
   redirect URI, provisioning config) — this section only covers how it fits into the rendering
   pipeline described elsewhere in this document.
 

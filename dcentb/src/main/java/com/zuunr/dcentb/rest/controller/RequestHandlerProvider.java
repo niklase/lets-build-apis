@@ -4,7 +4,7 @@ import com.zuunr.api.openapi.OpenApiDocumentValidator;
 import com.zuunr.dcentb.rest.Request;
 import com.zuunr.dcentb.rest.processor.Processor;
 import com.zuunr.dcentb.rest.processor.accesscontrol.ApiKeyProvisioner;
-import com.zuunr.dcentb.rest.processor.accesscontrol.Auth0UserProvisioner;
+import com.zuunr.dcentb.rest.processor.accesscontrol.OidcUserProvisioner;
 import com.zuunr.dcentb.rest.processor.accesscontrol.JwtSecretProvisioner;
 import com.zuunr.dcentb.rest.requesthandler.basic.MethodNotAllowedRequestHandler;
 import com.zuunr.dcentb.rest.requesthandler.basic.NotFoundRequestHandler;
@@ -14,6 +14,7 @@ import com.zuunr.dcentb.schema.XDcentbDocumentValidator;
 import com.zuunr.json.JsonArray;
 import com.zuunr.json.JsonObject;
 import com.zuunr.json.JsonValue;
+import com.zuunr.json.JsonValueFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
@@ -36,38 +37,34 @@ public class RequestHandlerProvider {
             @Value("${dcentb.openapi.file:classpath:demo.openapi.json}") Resource resource,
             @Value("${dcentb.mongodb.connection:mongodb://admin:adminpassword@localhost:27017/?authSource=admin}") String mongodbConnectionString,
             @Value("${dcentb.mongodb.db:}") String databaseName,
-            @Value("${dcentb.auth0.open-id-connect-url:}") String auth0OpenIdConnectUrl,
-            @Value("${dcentb.auth0.client-id:}") String auth0ClientId,
-            @Value("${dcentb.auth0.client-secret:}") String auth0ClientSecret,
-            @Value("${dcentb.auth0.redirect-uri:http://localhost:8080/ui/callback}") String auth0RedirectUri
-
+            // A JSON array of {name, openIdConnectUrl, audience, clientId, clientSecret,
+            // redirectUri, browserLogin, userProvisioning:{collection,claim}} entries - one per
+            // externally configured "openIdConnect" security scheme. Never checked in with real
+            // secrets - see applyExternalOidcSchemes and dcentb/docs/oidc-providers-tutorial.md.
+            @Value("${dcentb.oidc.schemes-json:[]}") String oidcSchemesJson
     ) throws IOException {
         this(
                 MultiFileOpenApiDocumentAssembler.assemble(resource),
                 JsonObject.EMPTY
                         .put("connection", mongodbConnectionString)
                         .put("db", databaseName),
-                JsonObject.EMPTY
-                        .put("openIdConnectUrl", auth0OpenIdConnectUrl)
-                        .put("clientId", auth0ClientId)
-                        .put("clientSecret", auth0ClientSecret)
-                        .put("redirectUri", auth0RedirectUri)
+                JsonValueFactory.create(oidcSchemesJson).getJsonArray()
         );
     }
 
     public RequestHandlerProvider(JsonObject openApiDocument) {
-        this(openApiDocument, JsonObject.EMPTY, JsonObject.EMPTY);
+        this(openApiDocument, JsonObject.EMPTY, JsonArray.EMPTY);
     }
 
     public RequestHandlerProvider(JsonObject openApiDocument, JsonObject mongoDbConfig) {
-        this(openApiDocument, mongoDbConfig, JsonObject.EMPTY);
+        this(openApiDocument, mongoDbConfig, JsonArray.EMPTY);
     }
 
-    public RequestHandlerProvider(JsonObject openApiDocument, JsonObject mongoDbConfig, JsonObject auth0Config) {
+    public RequestHandlerProvider(JsonObject openApiDocument, JsonObject mongoDbConfig, JsonArray oidcSchemes) {
         OpenApiDocumentValidator.validate(openApiDocument.jsonValue());
         XDcentbDocumentValidator.validate(openApiDocument);
         JsonObject configuredDocument = applyExternalMongoConfig(openApiDocument, mongoDbConfig);
-        configuredDocument = applyExternalAuth0Config(configuredDocument, auth0Config);
+        configuredDocument = applyExternalOidcSchemes(configuredDocument, oidcSchemes);
         // Synthesized *before* EffectiveOpenApiDoc, unlike withHtmlUiPaths below: "/new"/
         // "/edit" resolve to the same *real*, already-declared logical collection as the path
         // they're derived from (EffectiveOpenApiDoc.collectionNameFromPath/CollectionNameProvider
@@ -84,11 +81,11 @@ public class RequestHandlerProvider {
         effectiveDocument = effectiveDocument.as(EffectiveXUi.class).getJsonValue().getJsonObject();
         new ApiKeyProvisioner().provision(effectiveDocument);
         new JwtSecretProvisioner().provision(effectiveDocument);
-        new Auth0UserProvisioner().provision(effectiveDocument);
+        new OidcUserProvisioner().provision(effectiveDocument);
         pathConfigMapper = setupPathConfigMapper(effectiveDocument);
     }
 
-    private static final String[] HTML_UI_PATHS = {"/ui", "/ui/login", "/ui/login/auth0", "/ui/callback", "/ui/logout"};
+    private static final String[] HTML_UI_PATHS = {"/ui", "/ui/login", "/ui/logout"};
 
     /**
      * "/ui" (the dashboard), "/ui/login" and "/ui/logout" (sections 2 and 8). "/ui"'s
@@ -99,10 +96,21 @@ public class RequestHandlerProvider {
      */
     private static JsonObject withHtmlUiPaths(JsonObject document) {
         JsonObject paths = document.get("paths", JsonObject.EMPTY).getJsonObject();
+        JsonArray browserLoginSchemeNames = document.get(JsonArray.of(Processor.X_DCENTB, "oidc", "browserLoginSchemes"), JsonArray.EMPTY).getJsonArray();
+
         for (String reservedPath : HTML_UI_PATHS) {
             if (paths.containsKey(reservedPath)) {
                 throw new IllegalStateException("\"" + reservedPath + "\" is reserved for the built-in HTML UI "
                         + "(see html-ui-rendering-design.md) and cannot also be declared as an API path.");
+            }
+        }
+        for (JsonValue schemeNameValue : browserLoginSchemeNames) {
+            String schemeName = schemeNameValue.getString();
+            for (String reservedPath : new String[]{"/ui/login/" + schemeName, "/ui/callback/" + schemeName}) {
+                if (paths.containsKey(reservedPath)) {
+                    throw new IllegalStateException("\"" + reservedPath + "\" is reserved for the built-in HTML UI "
+                            + "(see html-ui-rendering-design.md) and cannot also be declared as an API path.");
+                }
             }
         }
 
@@ -126,16 +134,23 @@ public class RequestHandlerProvider {
                 .put("responses", JsonObject.EMPTY.put("200", JsonObject.EMPTY
                         .put("content", JsonObject.EMPTY.put("application/json", JsonObject.EMPTY.put("schema", dashboardResponseSchema)))));
 
+        JsonObject browserLoginPaths = JsonObject.EMPTY;
+        for (JsonValue schemeNameValue : browserLoginSchemeNames) {
+            String schemeName = schemeNameValue.getString();
+            browserLoginPaths = browserLoginPaths
+                    .put("/ui/login/" + schemeName, JsonObject.EMPTY
+                            .put("get", JsonObject.EMPTY.put("summary", "Log in with " + schemeName).jsonValue()).jsonValue())
+                    .put("/ui/callback/" + schemeName, JsonObject.EMPTY
+                            .put("get", JsonObject.EMPTY.put("summary", schemeName + " login callback").jsonValue()).jsonValue());
+        }
+
         paths = paths
                 .put("/ui", JsonObject.EMPTY.put("get", dashboardOperation.jsonValue()))
                 .put("/ui/login", JsonObject.EMPTY
                         .put("get", JsonObject.EMPTY.put("summary", "Log in").jsonValue())
                         .put("post", JsonObject.EMPTY.put("summary", "Log in").jsonValue()))
-                .put("/ui/login/auth0", JsonObject.EMPTY
-                        .put("get", JsonObject.EMPTY.put("summary", "Log in with Auth0").jsonValue()))
-                .put("/ui/callback", JsonObject.EMPTY
-                        .put("get", JsonObject.EMPTY.put("summary", "Auth0 login callback").jsonValue()))
-                .put("/ui/logout", JsonObject.EMPTY.put("post", JsonObject.EMPTY.put("summary", "Log out").jsonValue()));
+                .put("/ui/logout", JsonObject.EMPTY.put("post", JsonObject.EMPTY.put("summary", "Log out").jsonValue()))
+                .putAll(browserLoginPaths);
 
         return document.put("paths", paths.jsonValue());
     }
@@ -292,43 +307,78 @@ public class RequestHandlerProvider {
     }
 
     /**
-     * Auth0 browser login is only wired up - the "Auth0Session" security scheme only added at
-     * all - when it's fully configured, so every existing deployment/test that doesn't set
-     * these properties is completely unaffected. This matters beyond "unused code": every
-     * declared openIdConnect scheme gets a live OIDC discovery fetch the moment
-     * AuthenticationProcessor is built for any protected operation (see its constructor), so an
-     * incomplete or placeholder scheme checked into the document itself would break every
-     * authenticated request, not just Auth0 login. The client secret in particular must never
-     * live in the checked-in OpenAPI document either way - see
-     * dcentb/docs/auth0-browser-login-tutorial.md.
+     * One entry per externally configured *security scheme* (not per "provider" - a single
+     * tenant/issuer can legitimately need more than one scheme, e.g. one for machine-to-machine
+     * access tokens and a separate one, with a different audience, for browser-login ID tokens -
+     * see dcentb/docs/oidc-providers-tutorial.md). Each fully-configured entry becomes its own
+     * "components.securitySchemes.&lt;name&gt;" - this is deliberately a list, not a single
+     * hardcoded scheme, so e.g. an Auth0 browser-login scheme and an Entra On-Behalf-Of resource
+     * scheme can both be wired up via deployment config at once, with no new Java code per
+     * provider.
+     * <p>
+     * A given entry is only wired up at all once it's fully configured, so every existing
+     * deployment/test that passes an empty array is completely unaffected. This matters beyond
+     * "unused code": every declared openIdConnect scheme gets a live OIDC discovery fetch the
+     * moment AuthenticationProcessor is built for any protected operation (see its constructor),
+     * so an incomplete entry checked into the document would break every authenticated request,
+     * not just its own login. Secrets in particular must never live in the checked-in OpenAPI
+     * document either way.
+     * <p>
+     * "browserLogin": true additionally registers that scheme's own "/ui/login/&lt;name&gt;" +
+     * "/ui/callback/&lt;name&gt;" routes (see withHtmlUiPaths, which reads the
+     * "x-dcentb.oidc.browserLoginSchemes" list written here) and stores its clientSecret/
+     * redirectUri under "x-dcentb.oidc.&lt;name&gt;" - a plain resource-validation scheme (no
+     * browser login, e.g. an OBO caller's access tokens) needs neither and is just the bare
+     * openIdConnect scheme.
      */
-    private static JsonObject applyExternalAuth0Config(JsonObject openApiDocument, JsonObject auth0Config) {
-        String openIdConnectUrl = auth0Config.get("openIdConnectUrl", JsonValue.NULL).getString();
-        String clientId = auth0Config.get("clientId", JsonValue.NULL).getString();
-        String clientSecret = auth0Config.get("clientSecret", JsonValue.NULL).getString();
-        if (isBlank(openIdConnectUrl) || isBlank(clientId) || isBlank(clientSecret)) {
-            return openApiDocument;
+    private static JsonObject applyExternalOidcSchemes(JsonObject openApiDocument, JsonArray oidcSchemes) {
+        JsonObject document = openApiDocument;
+        JsonArray browserLoginNames = JsonArray.EMPTY;
+
+        for (JsonValue entryValue : oidcSchemes) {
+            JsonObject entry = entryValue.getJsonObject();
+            String name = entry.get("name", JsonValue.NULL).getString();
+            String openIdConnectUrl = entry.get("openIdConnectUrl", JsonValue.NULL).getString();
+            boolean browserLogin = Boolean.TRUE.equals(entry.get("browserLogin", JsonValue.FALSE).getBoolean());
+            String clientId = entry.get("clientId", JsonValue.NULL).getString();
+            String clientSecret = entry.get("clientSecret", JsonValue.NULL).getString();
+            String redirectUri = entry.get("redirectUri", JsonValue.NULL).getString();
+            // Browser login verifies an ID token, whose "aud" the OIDC spec fixes to equal the
+            // client_id - not an independently configurable value, unlike a plain resource
+            // scheme's own "audience" (e.g. an OBO caller's App ID URI), which has no client_id.
+            String audience = browserLogin ? clientId : entry.get("audience", JsonValue.NULL).getString();
+
+            if (isBlank(name) || isBlank(openIdConnectUrl)
+                    || (browserLogin && (isBlank(clientId) || isBlank(clientSecret) || isBlank(redirectUri)))) {
+                continue;
+            }
+
+            JsonObject schemeExtras = JsonObject.EMPTY;
+            if (!isBlank(audience)) {
+                schemeExtras = schemeExtras.put("audience", audience);
+            }
+            JsonObject userProvisioning = entry.get("userProvisioning", JsonObject.EMPTY).getJsonObject();
+            if (!userProvisioning.isEmpty()) {
+                schemeExtras = schemeExtras.put("userProvisioning", userProvisioning.jsonValue());
+            }
+            JsonObject scheme = JsonObject.EMPTY.put("type", "openIdConnect").put("openIdConnectUrl", openIdConnectUrl);
+            if (!schemeExtras.isEmpty()) {
+                scheme = scheme.put(Processor.X_DCENTB, schemeExtras.jsonValue());
+            }
+            document = document.put(JsonArray.of("components", "securitySchemes", name), scheme.jsonValue());
+
+            if (browserLogin) {
+                document = document
+                        .put(JsonArray.of(Processor.X_DCENTB, "oidc", name, "clientSecret"), clientSecret)
+                        .put(JsonArray.of(Processor.X_DCENTB, "oidc", name, "redirectUri"), redirectUri);
+                browserLoginNames = browserLoginNames.add(name);
+            }
         }
-        String redirectUri = auth0Config.get("redirectUri", JsonValue.NULL).getString();
 
-        // "userProvisioning" (see JwtAuthenticator's Javadoc): a verified Auth0 ID token only
-        // proves identity, not this app's own permissions - those come from the "auth0-users"
-        // collection, looked up by the token's "email" claim and provisioned declaratively via
-        // Auth0UserProvisioner from "x-dcentb.auth0UserGeneration" (see
-        // dcentb/docs/auth0-browser-login-tutorial.md).
-        JsonObject auth0SessionScheme = JsonObject.EMPTY
-                .put("type", "openIdConnect")
-                .put("openIdConnectUrl", openIdConnectUrl)
-                .put(Processor.X_DCENTB, JsonObject.EMPTY
-                        .put("audience", clientId)
-                        .put("userProvisioning", JsonObject.EMPTY
-                                .put("collection", Auth0UserProvisioner.DEFAULT_COLLECTION)
-                                .put("claim", "email")));
-
-        return openApiDocument
-                .put(JsonArray.of("components", "securitySchemes", "Auth0Session"), auth0SessionScheme.jsonValue())
-                .put(JsonArray.of(Processor.X_DCENTB, "auth0", "clientSecret"), clientSecret)
-                .put(JsonArray.of(Processor.X_DCENTB, "auth0", "redirectUri"), redirectUri);
+        if (!browserLoginNames.isEmpty()) {
+            document = document.put(JsonArray.of(Processor.X_DCENTB, "oidc", "browserLoginSchemes"), browserLoginNames.jsonValue());
+        }
+        return document;
     }
 
     private static boolean isBlank(String value) {

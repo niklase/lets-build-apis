@@ -7,8 +7,10 @@
 <#if errorMessage??>
 <p class="error">${errorMessage}</p>
 </#if>
-<p><a href="/ui/login/auth0?next=${next}"><button type="button">Log in with Auth0</button></a></p>
-<hr>
+<#list oidcBrowserLoginSchemes![] as scheme>
+<p><a href="/ui/login/${scheme}?next=${next}"><button type="button">Log in with ${scheme}</button></a></p>
+</#list>
+<#if (oidcBrowserLoginSchemes![])?has_content><hr></#if>
 <form method="post" action="/ui/login">
 <input type="hidden" name="next" value="${next}">
 <label>API key<br><input type="password" name="apiKey" autofocus required></label>

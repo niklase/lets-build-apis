@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://zuunr.com/dcentb/x-dcentb.schema.json",
-  "description": "Shape of the document-level 'x-dcentb' OpenAPI extension that dcentb reads. Validated against exactly what the author wrote, before any framework-applied defaults (dbCollection, collectionSchemas, mongodb.connection, auth0 secrets, ...) are merged in - so none of those derived/injected keys appear here as authorable input.",
+  "description": "Shape of the document-level 'x-dcentb' OpenAPI extension that dcentb reads. Validated against exactly what the author wrote, before any framework-applied defaults (dbCollection, collectionSchemas, mongodb.connection, oidc secrets, ...) are merged in - so none of those derived/injected keys appear here as authorable input.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
@@ -39,10 +39,10 @@
       "type": "array",
       "items": { "$ref": "#/$defs/generatedPrincipal" }
     },
-    "auth0UserGeneration": {
-      "description": "Demo/dev-only: upserts one 'auth0-users' document per entry at startup (Auth0UserProvisioner), keyed by 'email' - grants an Auth0-authenticated identity its permissions.",
+    "oidcUserGeneration": {
+      "description": "Demo/dev-only: upserts one 'oidc-users' document per entry at startup (OidcUserProvisioner), keyed by 'id' - grants an OIDC-authenticated identity (looked up by whichever claim its scheme's 'userProvisioning.claim' names, e.g. 'email' or 'oid') its permissions.",
       "type": "array",
-      "items": { "$ref": "#/$defs/auth0UserGenerationEntry" }
+      "items": { "$ref": "#/$defs/oidcUserGenerationEntry" }
     },
     "jwtGeneration": {
       "description": "Demo/dev-only: signs and prints one self-issued JWT per entry at startup (JwtSecretProvisioner), for exercising SharedSecretJwtAuthenticator without a real OIDC provider. Every property of an entry becomes a JWT claim verbatim.",
@@ -123,12 +123,12 @@
         }
       }
     },
-    "auth0UserGenerationEntry": {
-      "description": "Upserted by 'email', so every property (including 'email' itself) is stored verbatim on the 'auth0-users' document.",
+    "oidcUserGenerationEntry": {
+      "description": "Upserted by 'id', so every property (including 'id' itself) is stored verbatim on the 'oidc-users' document. 'id' is whatever claim value the relevant scheme's 'userProvisioning.claim' looks up by - an email address, an 'oid', etc.",
       "type": "object",
-      "required": ["email"],
+      "required": ["id"],
       "properties": {
-        "email": { "type": "string" },
+        "id": { "type": "string" },
         "permissions": {
           "type": "array",
           "items": { "type": "string" }
