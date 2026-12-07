@@ -987,7 +987,7 @@ Java** - just one more checked-in security scheme, because none of its fields ar
   "openIdConnectUrl": "https://login.microsoftonline.com/{tenant-id}/v2.0/.well-known/openid-configuration",
   "type": "openIdConnect",
   "x-dcentb": {
-    "audience": "api://{students-api-b-app-id}",
+    "audience": "{students-api-b-client-id}",
     "userProvisioning": {
       "collection": "oidc-users",
       "claim": "oid"
@@ -996,12 +996,16 @@ Java** - just one more checked-in security scheme, because none of its fields ar
 }
 ```
 
-A tenant ID and an App ID URI are not secrets - Entra publishes them as public values (unlike a
+A tenant ID and a client ID are not secrets - Entra publishes them as public values (unlike a
 client secret) - so this can simply live in `students-demo.openapi.json`, exactly like the
 existing Auth0 machine-to-machine scheme already does, with no deployment-config plumbing at
-all. `claim: "oid"` means `JwtAuthenticator` looks up the caller's immutable Entra object ID
-against the same `oidc-users` collection `Auth0Session`'s `email` claim already uses - see step 9
-for granting a given `oid` its permissions via `oidcUserGeneration`.
+all. Note `audience` here is the bare Application (client) ID GUID, *not* `api://{client-id}` -
+confirmed against a real token: Entra's v2.0 endpoint puts the bare GUID in `aud` for a token
+issued under an app's default `api://{client-id}` App ID URI, even though the *scope* requested
+when acquiring that token correctly uses the `api://` form (see `students-web-a/README.md`).
+`claim: "oid"` means `JwtAuthenticator` looks up the caller's immutable Entra object ID against
+the same `oidc-users` collection `Auth0Session`'s `email` claim already uses - see step 9 for
+granting a given `oid` its permissions via `oidcUserGeneration`.
 
 The actual OBO exchange - a confidential-client app (`students-web-A`, `public/students-web-a`)
 trading a token issued for itself for a new token for `students-api-B`, using Microsoft's
