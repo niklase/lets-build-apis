@@ -10,6 +10,17 @@ or `TaskProcessor`.** Always go through `SystemApiClient` instead - see
 `docs/no-direct-db-access-from-app-code.md` for why, and for how to reach it from reflectively-
 constructed vs. Spring-managed app code.
 
+## Designing a new collection or feature
+
+Before scaffolding paths/schemas for something new, read `docs/backend-design-process.md` - it
+walks data model, relations/lifecycle, actors/permissions, minimal write surface, and
+decoration/async as a graph you revisit, not a one-pass checklist, and maps each area onto real
+`x-dcentb` concepts. The `dcentb-backend-designer` skill
+(`.claude/skills/dcentb-backend-designer/`) automates the conversation and keeps a living design
+doc per feature. It ships at `skills/dcentb-backend-designer/` (plain directory, not
+`.claude/skills/`, so it's tracked and shipped with this module) - copy it into your own
+project's `.claude/skills/dcentb-backend-designer/` to activate it there.
+
 ## Validate before and after every change
 
 Run the validator - it needs no Spring context and no MongoDB, so it's the fast feedback loop:
