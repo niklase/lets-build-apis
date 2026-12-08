@@ -64,7 +64,9 @@
       "properties": {
         "readItem": { "$ref": "#/$defs/anySchema" },
         "writeItem": { "$ref": "#/$defs/anySchema" },
-        "readCollection": { "$ref": "#/$defs/anySchema" }
+        "readCollection": { "$ref": "#/$defs/anySchema" },
+        "queryItem": { "$ref": "#/$defs/anySchema" },
+        "queryCollection": { "$ref": "#/$defs/anySchema" }
       }
     }
   }

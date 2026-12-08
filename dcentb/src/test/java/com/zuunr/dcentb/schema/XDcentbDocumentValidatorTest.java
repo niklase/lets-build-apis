@@ -65,6 +65,27 @@ class XDcentbDocumentValidatorTest {
     }
 
     @Test
+    @DisplayName("queryItem and queryCollection are accepted permission keys")
+    void queryItemAndQueryCollectionPermissionKeysAreAccepted() {
+        JsonObject doc = JsonValueFactory.create("""
+                {
+                  "x-dcentb": {
+                    "collections": {
+                      "todos": {
+                        "dbSchema": true,
+                        "permissions": {
+                          "user": { "readItem": {}, "writeItem": {}, "readCollection": {}, "queryItem": {}, "queryCollection": {} }
+                        }
+                      }
+                    }
+                  }
+                }
+                """).getJsonObject();
+
+        assertDoesNotThrow(() -> XDcentbDocumentValidator.validate(doc));
+    }
+
+    @Test
     @DisplayName("a misspelled permission key (e.g. readItemSchema instead of readItem) is rejected")
     void misspelledPermissionKeyIsRejected() {
         JsonObject doc = JsonValueFactory.create("""

@@ -22,8 +22,8 @@ public class ReadCollectionRequestHandler extends RequestHandlerBase {
                 config.as(AuthenticationProcessor.class),
                 config.as(OASRequestDeserializer.class),
                 config.as(UserInfoProvider.class),
+                config.as(PostGetCollectionBodyToQueryProcessor.class),            // Runs before RequestAccessController so a POST getCollection body is remodelled into the same request.query shape a GET uses, letting both be validated by one shared permission schema
                 config.as(RequestAccessController.class),
-                config.as(PostGetCollectionBodyToQueryProcessor.class),
                 config.as(DatabaseReadCollectionCommandCreator.class),             // This one could be part of the DatabaseCommandCreator
                 config.as(DatabaseCommandRunner.class),                 // create new state (get current state)
                 config.as(DatabaseCommandResponseVerifier.class),       // create new state (get current state -> item)

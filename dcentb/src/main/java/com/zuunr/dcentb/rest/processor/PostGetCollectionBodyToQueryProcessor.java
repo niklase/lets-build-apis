@@ -7,8 +7,8 @@ import com.zuunr.json.*;
  * format that DatabaseReadCollectionCommandCreator expects, mirroring what a GET request
  * with equivalent URL query parameters would produce.
  *
- * Must be placed before OASRequestDeserializer so the body is removed before
- * OAS validation runs (the getCollection operation has no requestBody spec).
+ * Must run before RequestAccessController so permission schemas can validate the
+ * request.query shape for both GET and POST getCollection with a single schema fragment.
  *
  * Body format:
  * <pre>

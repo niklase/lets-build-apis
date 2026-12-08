@@ -228,7 +228,7 @@
                           "rejectedValue": {},
                           "violations": [
                             {
-                              "keyword": "/$ref/properties/request/properties/query/required",
+                              "keyword": "/$ref/properties/request/properties/query/$ref/required",
                               "value": [
                                 "filter.teacherId.eq"
                               ]
@@ -248,7 +248,7 @@
                           "rejectedValue": "teacher-B",
                           "violations": [
                             {
-                              "keyword": "/$ref/properties/request/properties/query/properties/filter.teacherId.eq/items/const",
+                              "keyword": "/$ref/properties/request/properties/query/$ref/properties/filter.teacherId.eq/items/const",
                               "value": {
                                 "$data": "/authenticatedUser/userId"
                               }
@@ -275,7 +275,20 @@
           "accessControl": {
             "permissionSchemas": {
               "admin": {
-                "requestSchema": {},
+                "requestSchema": {
+                  "properties": {
+                    "request": {
+                      "properties": {
+                        "query": {
+                          "$ref": "#/x-dcentb/collections/students/permissions/admin/queryCollection"
+                        }
+                      },
+                      "required": [
+                        "query"
+                      ]
+                    }
+                  }
+                },
                 "responseSchema": {
                   "properties": {
                     "response": {
@@ -294,18 +307,7 @@
                     "request": {
                       "properties": {
                         "query": {
-                          "properties": {
-                            "filter.teacherId.eq": {
-                              "items": {
-                                "const": {
-                                  "$data": "/authenticatedUser/userId"
-                                }
-                              }
-                            }
-                          },
-                          "required": [
-                            "filter.teacherId.eq"
-                          ]
+                          "$ref": "#/x-dcentb/collections/students/permissions/teacher/queryCollection"
                         }
                       },
                       "required": [
@@ -657,13 +659,13 @@
                     "value": {
                       "errors": [
                         {
-                          "field": "/request/body",
+                          "field": "/request/query",
                           "rejectedValue": {},
                           "violations": [
                             {
-                              "keyword": "/$ref/properties/request/properties/body/required",
+                              "keyword": "/$ref/properties/request/properties/query/$ref/required",
                               "value": [
-                                "filter"
+                                "filter.teacherId.eq"
                               ]
                             }
                           ]
@@ -687,35 +689,45 @@
         "x-dcentb": {
           "accessControl": {
             "permissionSchemas": {
+              "admin": {
+                "requestSchema": {
+                  "properties": {
+                    "request": {
+                      "properties": {
+                        "query": {
+                          "$ref": "#/x-dcentb/collections/students/permissions/admin/queryCollection"
+                        }
+                      },
+                      "required": [
+                        "query"
+                      ]
+                    }
+                  }
+                },
+                "responseSchema": {
+                  "properties": {
+                    "response": {
+                      "properties": {
+                        "body": {
+                          "$ref": "#/x-dcentb/collections/students/permissions/admin/readCollection"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
               "teacher": {
                 "requestSchema": {
                   "properties": {
                     "request": {
                       "properties": {
-                        "body": {
-                          "properties": {
-                            "filter": {
-                              "properties": {
-                                "teacherId": {
-                                  "properties": {
-                                    "eq": {
-                                      "const": {
-                                        "$data": "#/authenticatedUser/userId"
-                                      }
-                                    }
-                                  }
-                                }
-                              },
-                              "required": [
-                                "teacherId"
-                              ]
-                            }
-                          },
-                          "required": [
-                            "filter"
-                          ]
+                        "query": {
+                          "$ref": "#/x-dcentb/collections/students/permissions/teacher/queryCollection"
                         }
-                      }
+                      },
+                      "required": [
+                        "query"
+                      ]
                     }
                   }
                 },
@@ -1671,7 +1683,9 @@
           "admin": {
             "readCollection": {},
             "readItem": {},
-            "writeItem": {}
+            "writeItem": {},
+            "queryCollection": {},
+            "queryItem": {}
           },
           "student": {
             "readCollection": {
@@ -1712,6 +1726,10 @@
                   }
                 }
               }
+            },
+            "queryCollection": {},
+            "queryItem": {
+              "description": "Reserved: not yet referenced by any operation. Intended for future query/path-param gating on item-level requests, e.g. restricting a ?expand= parameter on GET /students/{id}."
             }
           },
           "teacher": {
@@ -1745,6 +1763,23 @@
                   }
                 }
               }
+            },
+            "queryCollection": {
+              "properties": {
+                "filter.teacherId.eq": {
+                  "items": {
+                    "const": {
+                      "$data": "/authenticatedUser/userId"
+                    }
+                  }
+                }
+              },
+              "required": [
+                "filter.teacherId.eq"
+              ]
+            },
+            "queryItem": {
+              "description": "Reserved: not yet referenced by any operation. Intended for future query/path-param gating on item-level requests, e.g. restricting a ?expand= parameter on GET /students/{id}."
             }
           }
         },
