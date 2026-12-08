@@ -7,7 +7,7 @@ import com.zuunr.dcentb.rest.processor.html.CreateFormResponseCreator;
 import com.zuunr.dcentb.rest.processor.html.FormAccessController;
 import com.zuunr.json.JsonValue;
 
-/** "GET <collection>/new" - an empty create form. See the full-CRUD-HTML-UI design, section 3. */
+/** "GET &lt;collection&gt;/new" - an empty create form. See the full-CRUD-HTML-UI design, section 3. */
 public class CreateFormRequestHandler extends RequestHandlerBase {
 
     private final Processor[] processors;

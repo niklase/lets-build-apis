@@ -184,7 +184,7 @@ public class RequestHandlerProvider {
      * per-operation config later: {@link #setupPathConfigMapper} strips "paths" entirely
      * before building each operation's config, so "does a PATCH also exist on this
      * collection" is otherwise invisible from, say, the GET-collection operation's own config
-     * - but "x-dcentb.collections.<name>" survives into every operation's config exactly like
+     * - but "x-dcentb.collections.&lt;name&gt;" survives into every operation's config exactly like
      * "permissions"/"ui" already do, so writing the flags there is what makes Edit/Delete
      * button visibility possible at render time. Guarded to only write onto collection names
      * that already have a real "x-dcentb.collections" entry at this point (every logical

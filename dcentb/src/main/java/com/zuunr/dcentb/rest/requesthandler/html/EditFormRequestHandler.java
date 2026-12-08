@@ -14,7 +14,7 @@ import com.zuunr.dcentb.rest.processor.html.FormAccessController;
 import com.zuunr.json.JsonValue;
 
 /**
- * "GET <collection>/{id}/edit" - a pre-filled edit form. Reuses exactly the same Mongo-read
+ * "GET &lt;collection&gt;/{id}/edit" - a pre-filled edit form. Reuses exactly the same Mongo-read
  * pipeline {@code ReadItemRequestHandler} does (this is why {@code RequestHandlerProvider}
  * synthesizes this path *before* {@code EffectiveOpenApiDoc} runs - see
  * {@code withCrudFormPathsAndActions}'s javadoc - so "x-dcentb.mongodb.collection" is baked
