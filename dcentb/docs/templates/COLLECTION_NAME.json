@@ -1,0 +1,719 @@
+{
+  "paths": {
+    "/COLLECTION_NAME": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "filter.PROPERTY_NAME.eq",
+            "required": false,
+            "description": "Placeholder filter param - add one of these per filterable property (e.g. filter.status.eq, filter.ownerId.eq).",
+            "schema": { "type": "string" }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": { "type": "integer" }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": { "type": "integer" }
+          },
+          {
+            "in": "query",
+            "name": "orderBy",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "PROPERTY_NAME",
+                  "PROPERTY_NAME desc",
+                  "meta.createdAt",
+                  "meta.createdAt desc"
+                ]
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/COLLECTION_NAME_collection_v1" }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorResponse" }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication error. api-key missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorResponse" }
+              }
+            }
+          },
+          "403": {
+            "description": "Authorization error",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorResponse" }
+              }
+            }
+          }
+        },
+        "tags": ["COLLECTION_NAME"],
+        "x-dcentb": {
+          "accessControl": {
+            "permissionSchemas": {
+              "ROLE_NAME": {
+                "requestSchema": {
+                  "properties": {
+                    "request": {
+                      "properties": {
+                        "query": {
+                          "$ref": "#/x-dcentb/collections/COLLECTION_NAME/permissions/ROLE_NAME/queryCollection"
+                        }
+                      },
+                      "required": ["query"]
+                    }
+                  }
+                },
+                "responseSchema": {
+                  "properties": {
+                    "response": {
+                      "properties": {
+                        "body": {
+                          "$ref": "#/x-dcentb/collections/COLLECTION_NAME/permissions/ROLE_NAME/readCollection"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/COLLECTION_NAME_item_v1",
+                "allOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "PROPERTY_NAME": true
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/COLLECTION_NAME_item_v1" }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorResponse" }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication error. api-key missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorResponse" }
+              }
+            }
+          },
+          "403": {
+            "description": "Authorization error",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorResponse" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorResponse" }
+              }
+            }
+          }
+        },
+        "tags": ["COLLECTION_NAME"],
+        "x-dcentb": {
+          "accessControl": {
+            "permissionSchemas": {
+              "ROLE_NAME": {
+                "requestSchema": {
+                  "properties": {
+                    "request": {
+                      "properties": {
+                        "body": {
+                          "$ref": "#/x-dcentb/collections/COLLECTION_NAME/permissions/ROLE_NAME/writeItem"
+                        }
+                      }
+                    }
+                  }
+                },
+                "responseSchema": {
+                  "properties": {
+                    "response": {
+                      "properties": {
+                        "body": {
+                          "$ref": "#/x-dcentb/collections/COLLECTION_NAME/permissions/ROLE_NAME/readItem"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/COLLECTION_NAME/getCollection": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "filter": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "PROPERTY_NAME": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "eq": { "type": "string" }
+                        }
+                      }
+                    }
+                  },
+                  "limit": { "type": "integer" },
+                  "offset": { "type": "integer" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/COLLECTION_NAME_collection_v1" }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorResponse" }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication error. api-key missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorResponse" }
+              }
+            }
+          },
+          "403": {
+            "description": "Authorization error",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorResponse" }
+              }
+            }
+          }
+        },
+        "tags": ["COLLECTION_NAME"],
+        "x-dcentb": {
+          "accessControl": {
+            "permissionSchemas": {
+              "ROLE_NAME": {
+                "requestSchema": {
+                  "properties": {
+                    "request": {
+                      "properties": {
+                        "query": {
+                          "$ref": "#/x-dcentb/collections/COLLECTION_NAME/permissions/ROLE_NAME/queryCollection"
+                        }
+                      },
+                      "required": ["query"]
+                    }
+                  }
+                },
+                "responseSchema": {
+                  "properties": {
+                    "response": {
+                      "properties": {
+                        "body": {
+                          "$ref": "#/x-dcentb/collections/COLLECTION_NAME/permissions/ROLE_NAME/readCollection"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/COLLECTION_NAME/{id}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/COLLECTION_NAME_item_v1" }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication error. api-key missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorResponse" }
+              }
+            }
+          },
+          "403": {
+            "description": "Authorization error",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorResponse" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorResponse" }
+              }
+            }
+          }
+        },
+        "tags": ["COLLECTION_NAME"],
+        "x-dcentb": {
+          "accessControl": {
+            "permissionSchemas": {
+              "ROLE_NAME": {
+                "requestSchema": {
+                  "properties": {
+                    "request": {
+                      "properties": {
+                        "query": {
+                          "$ref": "#/x-dcentb/collections/COLLECTION_NAME/permissions/ROLE_NAME/queryItem"
+                        }
+                      },
+                      "required": ["query"]
+                    }
+                  }
+                },
+                "responseSchema": {
+                  "properties": {
+                    "response": {
+                      "properties": {
+                        "body": {
+                          "$ref": "#/x-dcentb/collections/COLLECTION_NAME/permissions/ROLE_NAME/readItem"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/COLLECTION_NAME_item_v1",
+                "allOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "PROPERTY_NAME": true
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/COLLECTION_NAME_item_v1" }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorResponse" }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication error. api-key missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorResponse" }
+              }
+            }
+          },
+          "403": {
+            "description": "Authorization error",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorResponse" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorResponse" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorResponse" }
+              }
+            }
+          }
+        },
+        "tags": ["COLLECTION_NAME"],
+        "x-dcentb": {
+          "accessControl": {
+            "permissionSchemas": {
+              "ROLE_NAME": {
+                "requestSchema": {
+                  "properties": {
+                    "request": {
+                      "properties": {
+                        "query": {
+                          "$ref": "#/x-dcentb/collections/COLLECTION_NAME/permissions/ROLE_NAME/queryItem"
+                        },
+                        "body": {
+                          "$ref": "#/x-dcentb/collections/COLLECTION_NAME/permissions/ROLE_NAME/writeItem"
+                        }
+                      },
+                      "required": ["query"]
+                    }
+                  }
+                },
+                "responseSchema": {
+                  "properties": {
+                    "response": {
+                      "properties": {
+                        "body": {
+                          "$ref": "#/x-dcentb/collections/COLLECTION_NAME/permissions/ROLE_NAME/readItem"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/COLLECTION_NAME_item_v1",
+                "allOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "PROPERTY_NAME": true
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/COLLECTION_NAME_item_v1" }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/COLLECTION_NAME_item_v1" }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorResponse" }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication error. api-key missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorResponse" }
+              }
+            }
+          },
+          "403": {
+            "description": "Authorization error",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorResponse" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorResponse" }
+              }
+            }
+          }
+        },
+        "tags": ["COLLECTION_NAME"],
+        "x-dcentb": {
+          "accessControl": {
+            "permissionSchemas": {
+              "ROLE_NAME": {
+                "requestSchema": {
+                  "properties": {
+                    "request": {
+                      "properties": {
+                        "query": {
+                          "$ref": "#/x-dcentb/collections/COLLECTION_NAME/permissions/ROLE_NAME/queryItem"
+                        },
+                        "body": {
+                          "$ref": "#/x-dcentb/collections/COLLECTION_NAME/permissions/ROLE_NAME/writeItem"
+                        }
+                      },
+                      "required": ["query"]
+                    }
+                  }
+                },
+                "responseSchema": {
+                  "properties": {
+                    "response": {
+                      "properties": {
+                        "body": {
+                          "$ref": "#/x-dcentb/collections/COLLECTION_NAME/permissions/ROLE_NAME/readItem"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "401": {
+            "description": "Authentication error. api-key missing or invalid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorResponse" }
+              }
+            }
+          },
+          "403": {
+            "description": "Authorization error",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorResponse" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorResponse" }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ApiErrorResponse" }
+              }
+            }
+          }
+        },
+        "tags": ["COLLECTION_NAME"],
+        "x-dcentb": {
+          "accessControl": {
+            "permissionSchemas": {
+              "ROLE_NAME": {
+                "requestSchema": {
+                  "properties": {
+                    "request": {
+                      "properties": {
+                        "query": {
+                          "$ref": "#/x-dcentb/collections/COLLECTION_NAME/permissions/ROLE_NAME/queryItem"
+                        }
+                      },
+                      "required": ["query"]
+                    }
+                  }
+                },
+                "responseSchema": {}
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "COLLECTION_NAME_item_v1": {
+        "type": "object",
+        "properties": {
+          "meta": { "$ref": "#/components/schemas/Meta_item_v1" },
+          "PROPERTY_NAME": {
+            "type": "string",
+            "description": "Placeholder property - replace with this collection's real fields."
+          }
+        }
+      },
+      "COLLECTION_NAME_collection_v1": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/COLLECTION_NAME_item_v1" }
+          },
+          "meta": { "$ref": "#/components/schemas/Meta_collection_v1" }
+        }
+      },
+      "Meta_item_v1": { "x-dcentb-defined-elsewhere": true },
+      "Meta_collection_v1": { "x-dcentb-defined-elsewhere": true },
+      "ApiErrorResponse": { "x-dcentb-defined-elsewhere": true }
+    }
+  },
+  "x-dcentb": {
+    "collections": {
+      "COLLECTION_NAME": {
+        "dbSchema": { "$ref": "#/components/schemas/COLLECTION_NAME_item_v1" },
+        "permissions": {
+          "ROLE_NAME": {
+            "readItem": {},
+            "readCollection": {},
+            "writeItem": {},
+            "queryItem": {
+              "description": "Open by default. Wire a real restriction here once this operation accepts a meaningful query or path parameter (e.g. ?expand=, or a path-based ownership scope)."
+            },
+            "queryCollection": {}
+          }
+        }
+      }
+    }
+  }
+}

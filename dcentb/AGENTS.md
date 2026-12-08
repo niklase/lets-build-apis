@@ -55,6 +55,14 @@ collections declared in one file), but it's the convention this project follows,
 entire point of splitting a spec up in the first place - don't recreate one giant file one
 directory level down.
 
+Start from `docs/templates/COLLECTION_NAME.json` rather than from scratch - it has all seven
+operations (GET/POST collection, POST getCollection, GET/PATCH/PUT/DELETE item) already wired up,
+with one open (`{}`) placeholder role whose `requestSchema`/`responseSchema` on every operation
+`$ref` into that role's `readItem`/`writeItem`/`readCollection`/`queryItem`/`queryCollection`
+catalog entries - the same indirection `students.json` uses, just with nothing restricted yet.
+Rename `COLLECTION_NAME`/`ROLE_NAME`/`PROPERTY_NAME`, then tighten permissions and extend the
+`allOf`/`additionalProperties` write-whitelist as real fields and roles arrive.
+
 A collection file is a genuine (partial) OpenAPI document - the same key paths as the root
 file, not a bespoke shape:
 
