@@ -72,18 +72,22 @@ resolving it immediately either. Revisiting later is the normal path, not a fail
 A collection's block is `stable` only when all five of its areas are filled in and nothing about
 it is in `## Open / Needs Revisit`. Once stable, that collection - not the whole feature - is
 ready for generation: the actual `collections/<name>.json` file, its schemas, and any
-`ItemDecorator`/`TaskProcessor` classes. Generating from a stable collection is mechanical enough
-to hand to a subagent/fresh context if one is available, passing it only that collection's
-section of the design doc plus the conventions in `AGENTS.md` - it doesn't need the rest of the
-design conversation.
+`ItemDecorator`/`TaskProcessor` classes. Start that file from `docs/templates/COLLECTION_NAME.json`
+(all seven operations already `$ref`-wired to a placeholder role's `readItem`/`writeItem`/
+`readCollection`/`queryItem`/`queryCollection` catalog entries, fully open by default) rather than
+from a blank file. Generating from a stable collection is mechanical enough to hand to a
+subagent/fresh context if one is available, passing it only that collection's section of the
+design doc plus the conventions in `AGENTS.md` - it doesn't need the rest of the design
+conversation.
 
 ## Summary of the five areas (fallback if the process doc isn't reachable)
 
 1. **Data model** - collections (plural) and key attributes → `dbSchema`.
 2. **Relations & lifecycle** - references between collections, item states →
    `stateTransitionSchema`.
-3. **Actors & permissions** - permission tags and what each reads →
-   `permissions.<tag>.{readCollection,readItem}`.
+3. **Actors & permissions** - permission tags, what each reads, and what each can query/filter by →
+   `permissions.<tag>.{readCollection,readItem}` for response shape, `.{queryCollection,queryItem}`
+   for restricting request query/path parameters.
 4. **Write surface (minimal)** - only what can't be derived → `permissions.<tag>.writeItem`.
 5. **Decoration & async** - how the minimal write becomes the full read shape →
    `ItemDecorator`/`CollectionDecorator` (sync) or `TaskProcessor` via `topics`/`subscribers`

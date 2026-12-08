@@ -22,7 +22,9 @@ States / lifecycle (`stateTransitionSchema` candidates):
 ### 3. Actors & Permissions — `draft`
 Permission tags that touch this collection:
 -
-Per tag, what they read (and any field-level restriction):
+Per tag, what they read (field-level restriction, `readItem`/`readCollection`):
+-
+Per tag, what they can query/filter by (`queryItem`/`queryCollection`, e.g. forced to their own id):
 -
 
 ### 4. Write Surface (minimal) — `draft`

@@ -15,10 +15,12 @@ real `x-dcentb` concepts, not abstract design-doc boilerplate.
 2. **Relations & lifecycle** - how collections reference each other (`$ref`/foreign-key-style
    attributes), and what states an item moves through. Maps to relation attributes plus
    `x-dcentb.collections.<name>.stateTransitionSchema`.
-3. **Actors & permissions** - the permission tags (e.g. `admin`, `teacher`, `student`) and what
-   each needs to read. Maps to `x-dcentb.collections.<name>.permissions.<tag>.{readCollection,
-   readItem}` and to how users get those tags (`apiKeyGeneration`/`jwtGeneration`/
-   `oidcUserGeneration`).
+3. **Actors & permissions** - the permission tags (e.g. `admin`, `teacher`, `student`), what each
+   needs to read, and what each is allowed to query or filter by. Maps to
+   `x-dcentb.collections.<name>.permissions.<tag>.{readCollection, readItem}` for response
+   shape, `.{queryCollection, queryItem}` for restricting request query/path parameters (e.g. a
+   teacher's `filter.teacherId.eq` forced to their own id - see `students.json`), and to how
+   users get those tags (`apiKeyGeneration`/`jwtGeneration`/`oidcUserGeneration`).
 4. **Write surface (minimal)** - exactly what a client must supply, and nothing the backend could
    derive instead. Maps to `permissions.<tag>.writeItem`. Keep this small on purpose - see
    "Minimal write surface" below.
@@ -68,3 +70,9 @@ the template and the guided workflow in the `dcentb-backend-designer` skill, shi
 `skills/dcentb-backend-designer/` in this module - copy that folder into your own project's
 `.claude/skills/dcentb-backend-designer/` to activate it there (Claude Code only loads skills
 from under `.claude/skills/`, so the plain `skills/` path here is just where it ships from).
+
+Once a collection is marked `stable`, generate its actual spec file starting from
+`docs/templates/COLLECTION_NAME.json`, not from a blank file - it already wires every operation's
+`requestSchema`/`responseSchema` to that collection's `readItem`/`writeItem`/`readCollection`/
+`queryItem`/`queryCollection` catalog entries, fully open by default; tighten those entries per
+tag instead of re-deriving the `$ref` plumbing from scratch.
