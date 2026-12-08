@@ -227,9 +227,14 @@
                         <version>${central-publishing-maven-plugin.version}</version>
                         <extensions>true</extensions>
                         <configuration>
+                            <!-- autoPublish=true: skip the manual "Publish" click in the Central Portal
+                                 UI - once validation passes, Central publishes the deployment itself.
+                                 waitUntil=published (not just "validated") so the build actually blocks
+                                 until that real publish finishes, giving CI a true pass/fail signal
+                                 instead of going green while the publish still happens async afterward. -->
                             <publishingServerId>central</publishingServerId>
-                            <autoPublish>false</autoPublish>
-                            <waitUntil>validated</waitUntil>
+                            <autoPublish>true</autoPublish>
+                            <waitUntil>published</waitUntil>
                         </configuration>
                     </plugin>
                 </plugins>
