@@ -27,7 +27,13 @@ import com.zuunr.json.JsonValue;
  *
  * A Spring-managed TaskProcessor gets this via normal constructor injection. A reflectively-
  * constructed (non-Spring) TaskProcessor can reach it via
- * DcentbApplicationContextHolder.get().getBean(SystemApiClient.class).
+ * DcentbApplicationContextHolder.get().getBean(SystemApiClient.class). An ItemDecorator/
+ * CollectionDecorator uses the same lookup, but must do so lazily - inside process(), never in
+ * its constructor - because it's resolved reflectively while RequestHandlerProvider is still
+ * being built, and this bean depends (via Controller) on that same RequestHandlerProvider; an
+ * eager lookup in the constructor would be a circular dependency the first time a real Spring
+ * context tries to build it. See dcentb-students-demo's ItemDecorator and
+ * docs/no-direct-db-access-from-app-code.md.
  *
  * Recursion caveat: this call is synchronous on the calling thread - a TaskProcessor must not
  * trigger an operation that re-invokes itself (directly or indirectly); there's no call-depth

@@ -6,6 +6,10 @@ New feature in dcentb
 > API-specific business logic or API definitions). This document is left as-is below as an
 > accurate historical record of what was actually built and verified at the time - the design
 > and the async-processing mechanics it describes are unchanged, only the demo's location is.
+>
+> **Note (added later):** every `TaskProcessor` below reaches the database exclusively through
+> `SystemApiClient`, never `MongoJsonDB` directly - this is a hard rule, not specific to this
+> demo. See `docs/no-direct-db-access-from-app-code.md`.
 
 REST API is not enough to build a backend. Dcentb also needs processing that starts by some client writing to DB. The mechanism I want to use is mongodb changestreams. 
 

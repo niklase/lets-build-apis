@@ -5,6 +5,11 @@ or repository layer to write for ordinary CRUD - the spec *is* the implementatio
 only for `ItemDecorator` (derived/embedded data) and `TaskProcessor` (react to writes); see
 `dcentb-students-demo` for both.
 
+**Never call `MongoJsonDB`/`MongoJsonDBHandle` directly from an `ItemDecorator`, `CollectionDecorator`,
+or `TaskProcessor`.** Always go through `SystemApiClient` instead - see
+`docs/no-direct-db-access-from-app-code.md` for why, and for how to reach it from reflectively-
+constructed vs. Spring-managed app code.
+
 ## Validate before and after every change
 
 Run the validator - it needs no Spring context and no MongoDB, so it's the fast feedback loop:

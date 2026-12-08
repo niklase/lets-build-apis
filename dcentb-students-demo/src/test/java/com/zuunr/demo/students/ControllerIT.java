@@ -1,10 +1,13 @@
 package com.zuunr.demo.students;
 
 import com.zuunr.dcentb.rest.Request;
+import com.zuunr.dcentb.rest.controller.Controller;
 import com.zuunr.dcentb.rest.controller.OpenApiExampleAugmenter;
 import com.zuunr.dcentb.rest.controller.RequestHandlerProvider;
+import com.zuunr.dcentb.rest.controller.SystemApiClient;
 import com.zuunr.dcentb.rest.requesthandler.DcentbGivenWhenThenTester;
 import com.zuunr.dcentb.rest.util.BackendTime;
+import com.zuunr.dcentb.spring.DcentbApplicationContextHolder;
 import com.zuunr.json.JsonObject;
 import com.zuunr.json.JsonValue;
 import com.zuunr.jsontester.GivenWhenThenTesterBase;
@@ -13,6 +16,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.context.support.StaticApplicationContext;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -59,6 +63,20 @@ public class ControllerIT extends DcentbGivenWhenThenTester {
         super.doGiven(given);
         exampleAugmenter.initIfAbsent(rawConfig);
         requestHandlerProvider = new RequestHandlerProvider(config);
+
+        // students.ItemDecorator embeds a referenced teacher via SystemApiClient (real REST
+        // round-trip, SUPERUSER-authorized, nothing mocked - see docs/no-direct-db-access-from-app-code.md).
+        // SystemApiClient is only ever looked up lazily inside a decorator/TaskProcessor's
+        // process(), never at construction time (see SystemApiClient's Javadoc), so it's safe to
+        // wire this up per test case, after requestHandlerProvider already exists, with no
+        // circular-dependency concern - exactly mirroring how a real Spring-booted app wires it,
+        // just without booting all of Spring for this test harness.
+        Controller controller = new Controller(requestHandlerProvider);
+        SystemApiClient systemApiClient = new SystemApiClient(controller);
+        StaticApplicationContext applicationContext = new StaticApplicationContext();
+        applicationContext.getBeanFactory().registerSingleton("systemApiClient", systemApiClient);
+        applicationContext.refresh();
+        new DcentbApplicationContextHolder().setApplicationContext(applicationContext);
     }
 
     @AfterAll

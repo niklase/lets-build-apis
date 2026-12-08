@@ -7,11 +7,13 @@ import com.zuunr.dcentb.rest.controller.Controller;
 import com.zuunr.dcentb.rest.controller.RequestHandlerProvider;
 import com.zuunr.dcentb.rest.controller.SystemApiClient;
 import com.zuunr.dcentb.schema.MultiFileOpenApiDocumentAssembler;
+import com.zuunr.dcentb.spring.DcentbApplicationContextHolder;
 import com.zuunr.json.JsonArray;
 import com.zuunr.json.JsonObject;
 import com.zuunr.mongodb.MongoJsonDB;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.support.StaticApplicationContext;
 import org.springframework.core.io.ClassPathResource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -46,6 +48,15 @@ class ClassSummarySyncTaskProcessorIT {
         Controller controller = new Controller(requestHandlerProvider);
         SystemApiClient systemApiClient = new SystemApiClient(controller);
         taskProcessor = new ClassSummarySyncTaskProcessor(systemApiClient);
+
+        // students.ItemDecorator embeds the referenced teacher via SystemApiClient, resolved
+        // lazily via DcentbApplicationContextHolder (see docs/no-direct-db-access-from-app-code.md)
+        // - this harness builds RequestHandlerProvider directly without booting Spring, so that
+        // lookup needs the same lightweight context wiring ControllerIT uses.
+        StaticApplicationContext applicationContext = new StaticApplicationContext();
+        applicationContext.getBeanFactory().registerSingleton("systemApiClient", systemApiClient);
+        applicationContext.refresh();
+        new DcentbApplicationContextHolder().setApplicationContext(applicationContext);
 
         // Created through the real POST /teachers endpoint (not a raw Mongo insert) so it has
         // the exact meta shape a genuine create produces - a hand-built fixture missing
